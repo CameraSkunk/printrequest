@@ -7,7 +7,7 @@ import pytest
 from app.routes.admin import router as admin_router
 
 ADMIN_PAGES = [
-    "/admin/overview", "/admin/archive", "/admin/filament", "/admin/users", "/admin/invites", "/admin/email",
+    "/admin/overview", "/admin/archive", "/admin/filament", "/admin/features", "/admin/users", "/admin/invites", "/admin/email",
     "/admin/makerworld",
 ]
 

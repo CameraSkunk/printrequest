@@ -1,19 +1,6 @@
 {% extends "admin/_layout.html" %}
 {% from "_macros.html" import csrf with context %}
-{% block title %}Filament
-<form method="post" action="/admin/filament/estimates" class="card stack" id="estimates">
-  {{ csrf() }}
-  <h2>Cost estimates</h2>
-  <p class="muted small">Requests show a rough cost: filament weight × cost per kg × quantity. The weight comes from the slicer's own figure when a sliced 3MF has one; otherwise from the model's shape, with solid walls and the inside filled at the infill below. Supports, brims and purge aren't counted. The price is the listed one for the requested type and colour (the highest, if several brands have it), otherwise the average for that type.</p>
-  {% if est_error %}<div class="flash flash-error">{{ est_error }}</div>{% endif %}
-  <div class="estimate-grid">
-    <label>Currency symbol <input name="currency" maxlength="5" value="{{ est_cfg.currency }}"></label>
-    <label>Infill % <input type="number" name="infill_percent" min="0" max="100" value="{{ est_cfg.infill_percent }}"></label>
-    <label>Wall thickness (mm) <input name="wall_mm" inputmode="decimal" maxlength="5" value="{{ est_cfg.wall_mm }}"></label>
-  </div>
-  <div><button class="btn btn-secondary" type="submit">Save</button></div>
-</form>
-{% endblock %}
+{% block title %}Filament{% endblock %}
 
 {% macro fields(f, prefix) %}
 <div class="filament-grid">
@@ -85,6 +72,7 @@
 <form method="post" action="/admin/filament/estimates" class="card stack" id="estimates">
   {{ csrf() }}
   <h2>Cost estimates</h2>
+  {% if features.estimates != 'everyone' %}<p class="flash flash-warn">Cost estimates are {{ 'shown to admins only' if features.estimates == 'admins' else 'switched off' }} (<a href="/admin/features">Features</a>).</p>{% endif %}
   <p class="muted small">Requests show a rough cost: filament weight × cost per kg × quantity. The weight comes from the slicer's own figure when a sliced 3MF has one; otherwise from the model's shape, with solid walls and the inside filled at the infill below. Supports, brims and purge aren't counted. The price is the listed one for the requested type and colour (the highest, if several brands have it), otherwise the average for that type.</p>
   {% if est_error %}<div class="flash flash-error">{{ est_error }}</div>{% endif %}
   <div class="estimate-grid">

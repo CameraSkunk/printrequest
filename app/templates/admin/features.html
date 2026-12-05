@@ -1,0 +1,38 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Features{% endblock %}
+{% block admin_content %}
+<div class="admin-narrow">
+<div class="page-head"><h1>Features</h1></div>
+<p class="muted">Switch off what you don't want people to use. Nothing is deleted: switching a feature back on brings back what was there.</p>
+
+<form method="post" action="/admin/features" class="stack">
+  {{ csrf() }}
+
+  <section class="card stack">
+    <h2>Cost estimates</h2>
+    <p class="muted small">A rough cost on each request page, worked out from the model and your filament prices (<a href="/admin/filament#estimates">estimate settings</a>).</p>
+    <fieldset class="radios">
+      <legend class="sr-only">Who sees cost estimates</legend>
+      {% for value, label in estimate_choices.items() %}
+        <label class="check"><input type="radio" name="estimates" value="{{ value }}" {{ 'checked' if cfg.estimates == value }}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+  </section>
+
+  <section class="card stack">
+    <h2>Filament choice</h2>
+    <label class="check"><input type="checkbox" name="filament_choice" value="true" {{ 'checked' if cfg.filament_choice }}> Let requesters choose the filament type and colour</label>
+    <p class="hint">When off, the new-request form has no filament section and you pick the filament yourself. Your filament inventory stays available under <a href="/admin/filament">Filament</a>, and requests that already have a choice keep it.</p>
+  </section>
+
+  <section class="card stack">
+    <h2>Messages</h2>
+    <label class="check"><input type="checkbox" name="messages" value="true" {{ 'checked' if cfg.messages }}> Let users and admins message each other in the app</label>
+    <p class="hint">When off, Messages disappears for everyone and no message emails or digests are sent. Existing conversations are kept and come back if you switch it on again.</p>
+  </section>
+
+  <div><button class="btn" type="submit">Save</button></div>
+</form>
+</div>
+{% endblock %}

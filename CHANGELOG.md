@@ -10,6 +10,24 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 ## [Unreleased]
 
+### Added
+- **Admin → Features**: switch off what you don't want people to use. Everything starts on, so nothing changes until you do.
+  - **Cost estimates**: shown to requesters and admins, admins only, or off.
+  - **Filament choice**: when off, the new-request form has no filament section. The filament inventory stays, and existing requests keep their choice.
+  - **Messages**: when off, Messages disappears for everyone and no message emails or digests are sent. Conversations are kept and come back when it's switched on again.
+
+- **Change filament** on a request page: the requester can choose or change the filament while the request is awaiting review, and admins at any time. The estimate and stock badge update straight away.
+
+- **"Changed" flag**: when an admin changes someone's request (filament, or adding/removing files), the requester sees **Changed** next to its status in My requests until they open it. The request's History lists what changed, and admins see whether the requester has looked yet.
+- **Remove from my history**: requesters can take a completed, rejected or cancelled request off their own list (a **Remove** button in *My requests*, or on the request page). Admins keep it, see that it was removed, and it comes back to the requester's list if it's reopened.
+
+### Changed
+- Once an admin selects a request (or moves it further), only admins can change it: requesters can no longer upload files to a selected request.
+- With no filament type chosen, the estimate now says "Depends on the filament" and lists the cost in each type, instead of "Cost estimate can't be provided" followed by prices.
+
+### Fixed
+- The Filament admin page's browser tab title showed form markup instead of "Filament".
+
 ## [0.14.2] - 2026-12-05
 
 ### Security

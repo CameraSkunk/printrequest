@@ -15,6 +15,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from .db import SessionLocal
+from .features import get_settings as get_features
 from .models import Conversation, Message, PrintRequest, User, utcnow
 from .security import RateLimiter
 
@@ -138,13 +139,16 @@ def run_due_digests(now: datetime | None = None) -> int:
     """Send every digest whose time has passed since it last went out. Returns how many were sent.
 
     Because it compares with the last send time, a digest missed while the server was down goes
-    out at the next check.
+    out at the next check. Nothing is sent while messages are switched off (no messages can be
+    written then either).
     """
     from . import mailer  # avoid an import cycle
 
     now = now or utcnow()
     sent = 0
     with SessionLocal() as db:
+        if not get_features(db).messages:
+            return 0  # switched off under Admin → Features
         admins = db.scalars(select(User).where(User.is_admin.is_(True), User.is_active.is_(True),
                                                User.message_email == "digest")).all()
         for admin in admins:

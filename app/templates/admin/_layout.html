@@ -7,7 +7,7 @@
   <aside class="admin-nav" aria-label="Admin sections">
     <h2>Admin</h2>
     <nav>
-      {% for href, label in [("/admin/overview", "Overview"), ("/admin/archive", "Archive"), ("/admin/filament", "Filament"), ("/admin/users", "Users"), ("/admin/invites", "Invites"), ("/admin/email", "Email"), ("/admin/makerworld", "MakerWorld")] %}
+      {% for href, label in [("/admin/overview", "Overview"), ("/admin/archive", "Archive"), ("/admin/filament", "Filament"), ("/admin/features", "Features"), ("/admin/users", "Users"), ("/admin/invites", "Invites"), ("/admin/email", "Email"), ("/admin/makerworld", "MakerWorld")] %}
         <a href="{{ href }}" class="{{ 'active' if path.startswith(href) }}" {{ 'aria-current="page"' | safe if path.startswith(href) }}>{{ label }}</a>
       {% endfor %}
     </nav>

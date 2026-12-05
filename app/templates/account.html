@@ -23,7 +23,7 @@
     <button class="btn btn-secondary btn-sm" type="submit">Save</button>
   </form>
 </div>
-{% if user.is_admin %}
+{% if user.is_admin and features.messages %}
 <div class="card" id="message-email">
   <h2>Message emails</h2>
   <p class="muted small">How messages from users reach you by email. Every email shows who it's from and what they wrote.</p>

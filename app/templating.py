@@ -60,15 +60,16 @@ templates.env.globals.update(
 )
 
 
-def _unread(user: User | None) -> int:
-    """For the Messages badge in the top bar."""
-    if user is None:
-        return 0
+def _page_state(user: User | None):
+    """The feature switches, and the unread count for the Messages badge in the top bar."""
     from .db import SessionLocal
+    from .features import snapshot
     from .messaging import unread_count
 
     with SessionLocal() as db:
-        return unread_count(db, user)
+        features = snapshot(db)
+        unread = unread_count(db, user) if user is not None and features.messages else 0
+    return features, unread
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -85,6 +86,7 @@ def render(
     **context: Any,
 ):
     flashes = request.session.pop("flash", [])
+    features, unread = _page_state(user)
     ctx = {"user": user, "csrf_token": csrf_token(request), "flashes": flashes,
-           "unread_messages": _unread(user), **context}
+           "features": features, "unread_messages": unread, **context}
     return templates.TemplateResponse(request, template, ctx, status_code=status_code)

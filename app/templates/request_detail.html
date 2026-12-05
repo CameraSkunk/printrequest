@@ -4,9 +4,10 @@
 {% block content %}
 {% set is_admin = user.is_admin %}
 {% set is_owner = pr.requester_id == user.id %}
+{% set can_change_filament = features.filament_choice and (is_admin or (is_owner and pr.status == 'pending')) %}
 <div class="page-head small">
   <a href="{{ '/admin' if is_admin else '/requests' }}">← Back</a>
-  {% if is_admin or is_owner %}<a class="btn btn-xs btn-secondary" href="/messages/new?request_id={{ pr.id }}">{{ 'Message ' ~ pr.requester.display_name if is_admin and not is_owner else 'Message about this request' }}</a>{% endif %}
+  {% if (is_admin or is_owner) and features.messages %}<a class="btn btn-xs btn-secondary" href="/messages/new?request_id={{ pr.id }}">{{ 'Message ' ~ pr.requester.display_name if is_admin and not is_owner else 'Message about this request' }}</a>{% endif %}
 </div>
 
 <div class="detail-head">
@@ -20,6 +21,9 @@
       {% if pr.author %} · by {{ pr.author }}{% endif %}
     </div>
     <div class="detail-status">{{ status_pill(pr, admin=is_admin) }}
+      {% if changed %}<span class="pill pill-changed">Changed</span>{% endif %}
+      {% if is_admin and pr.requester_hidden_at and pr.requester_id != user.id %}<span class="muted small">{{ pr.requester.display_name }} removed it from their list</span>{% endif %}
+      {% if is_admin and pr.admin_changed_at %}<span class="muted small">{{ pr.requester.display_name }} hasn't opened it since your changes</span>{% endif %}
       {% if is_admin and pr.archived_at %}<span class="pill pill-cancelled">Archived {{ pr.archived_at | d }}</span>{% endif %}
       {% if is_admin %}<span class="muted small">Requester sees: “{{ pr.requester_label }}”</span>{% endif %}
     </div>
@@ -59,16 +63,28 @@
     <dl class="kv">
       {% if is_admin %}<dt>Requested by</dt><dd>{{ pr.requester.display_name }} <span class="muted">({{ pr.requester.email }})</span></dd>{% endif %}
       <dt>Quantity</dt><dd>{{ pr.quantity }}</dd>
+      {% if features.filament_choice or pr.material or pr.color %}
       <dt>Material</dt><dd>{{ pr.material or 'Any' }}</dd>
       <dt>Colour</dt><dd>{{ pr.color or 'Any' }}
         {% if filament_status == 'available' %}<span class="pill pill-completed">In stock</span>
         {% elif filament_status == 'order' %}<span class="pill pill-pending">Needs ordering</span>{% endif %}</dd>
+      {% endif %}
       {% if pr.filament_url %}<dt>Filament link</dt><dd><a href="{{ pr.filament_url }}" target="_blank" rel="noopener noreferrer nofollow" class="break">{{ pr.filament_url | truncate(70) }}</a></dd>{% endif %}
       {% if pr.needed_by %}<dt>Needed by</dt><dd>{{ pr.needed_by | d }}</dd>{% endif %}
       <dt>Submitted</dt><dd>{{ pr.created_at | dt | safe }}</dd>
       {% if pr.makerworld.license %}<dt>Licence</dt><dd>{{ pr.makerworld.license }}{% if 'NC' in pr.makerworld.license %} <span class="muted small">(non-commercial)</span>{% endif %}</dd>{% endif %}
       {% if pr.makerworld.profiles %}<dt>Print profiles</dt><dd>{{ pr.makerworld.profiles | length }} on MakerWorld</dd>{% endif %}
     </dl>
+    {% if can_change_filament %}
+      <details class="change-filament" id="change-filament">
+        <summary>{{ 'Change filament' if pr.material or pr.color else 'Choose a filament' }}</summary>
+        <form method="post" action="/requests/{{ pr.id }}/filament" class="stack">
+          {{ csrf() }}
+          {% include "_filament_pick.html" %}
+          <div><button class="btn btn-secondary btn-sm" type="submit">Save filament</button></div>
+        </form>
+      </details>
+    {% endif %}
     {% if pr.requester_notes %}
       <h3>Requester notes</h3>
       <p class="prewrap">{{ pr.requester_notes }}</p>
@@ -98,7 +114,7 @@
     {% else %}
       <p class="muted">No files yet.</p>
     {% endif %}
-    {% if is_admin or pr.status in ('pending', 'planned') %}
+    {% if is_admin or pr.status == 'pending' %}
       <form method="post" action="/requests/{{ pr.id }}/files" enctype="multipart/form-data" class="stack upload-form">
         {{ csrf() }}
         <input type="file" name="files" multiple accept="{{ ACCEPT_FILES }}" required>
@@ -108,9 +124,9 @@
   </section>
 </div>
 
-{% if pr.files or pr.scrape_status == 'queued' or pr.makerworld.profiles %}
+{% if features.show_estimate(user) and (pr.files or pr.scrape_status == 'queued' or pr.makerworld.profiles) %}
 <section class="card" id="estimate">
-  <h2>Cost estimate</h2>
+  <h2>Cost estimate{% if features.estimates == 'admins' %} <span class="pill pill-cancelled" title="Requesters don't see this">Admins only</span>{% endif %}</h2>
   {% if est is none %}
     <p class="muted">Available once the import finishes.</p>
   {% else %}
@@ -118,6 +134,10 @@
     {% if est.total_cents is not none %}
       <p class="estimate-total">≈ {{ est.money(est.total_cents) }}</p>
       <p class="muted small">{{ est.material }}{% if pr.color %} {{ pr.color }}{% endif %} · {{ est.quantity }} cop{{ 'ies' if est.quantity != 1 else 'y' }} · about {{ '%.0f' | format(est.total_grams) }} g of filament{% if partial %} · only the files that could be read{% endif %}</p>
+    {% elif not est.material and est.alternatives %}
+      {# No type to price, so the by-type list below is the estimate. #}
+      <p class="estimate-total">Depends on the filament</p>
+      <p class="muted small">{% if features.filament_choice %}No filament type has been chosen, so here's roughly what {{ est.quantity }} cop{{ 'ies' if est.quantity != 1 else 'y' }} would cost in each type.{% if can_change_filament %} For a single price, pick one with <strong>{{ 'Change filament' if pr.color else 'Choose a filament' }}</strong> under Details.{% endif %}{% else %}Roughly what {{ est.quantity }} cop{{ 'ies' if est.quantity != 1 else 'y' }} would cost in each filament type.{% endif %}</p>
     {% else %}
       <p class="estimate-total muted">Cost estimate can't be provided</p>
       <p class="muted small">Because {{ est.reason }}.</p>
@@ -272,9 +292,13 @@
   <form method="post" action="/requests/{{ pr.id }}/cancel" data-confirm="Cancel this request?" class="mt">
     {{ csrf() }}<button class="btn btn-secondary btn-sm" type="submit">Cancel request</button>
   </form>
+{% elif is_owner and pr.status in ('completed', 'rejected', 'cancelled') and not pr.requester_hidden_at %}
+  <form method="post" action="/requests/{{ pr.id }}/hide" data-confirm="Remove this request from your history? The printer keeps their copy." class="mt">
+    {{ csrf() }}<button class="btn btn-secondary btn-sm" type="submit">Remove from my history</button>
+  </form>
 {% endif %}
 
-<section class="card">
+<section class="card" id="history">
   <h2>History</h2>
   <ul class="timeline">
     {% for e in pr.events | reverse %}
@@ -282,6 +306,8 @@
         <span class="muted small">{{ e.created_at | dt | safe }}</span>
         {% if e.from_status is none %}
           Submitted{% if e.actor and is_admin %} by {{ e.actor.display_name }}{% if e.actor_id != pr.requester_id %} for {{ pr.requester.display_name }}{% endif %}{% endif %}
+        {% elif e.kind == 'change' %}
+          Changed by the printer{% if is_admin and e.actor %} <span class="muted small">({{ e.actor.display_name }})</span>{% endif %}
         {% elif e.from_status == e.to_status %}
           Note added
         {% else %}

@@ -7,13 +7,22 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import select
 
-from .. import estimate, filament, mailer, makerworld_account, photos
+from .. import estimate, features, filament, mailer, makerworld_account, photos
 from ..config import settings
 from ..deps import DB, CurrentUser, OptionalUser, get_visible_request
-from ..models import OPEN_STATUSES, CompletionPhoto, PrintRequest, RequestFile, Status, StatusEvent, User
+from ..models import (
+    OPEN_STATUSES,
+    CompletionPhoto,
+    PrintRequest,
+    RequestFile,
+    Status,
+    StatusEvent,
+    User,
+    utcnow,
+)
 from ..scraper import SITE_LABELS, InvalidURL, detect_site, run_scrape
 from ..security import csrf_protect
-from ..services import change_status
+from ..services import change_status, describe_filament, record_admin_change
 from ..storage import (
     IMAGE_MEDIA_TYPES,
     MODEL_EXTENSIONS,
@@ -71,7 +80,8 @@ def home(user: OptionalUser):
 @router.get("/requests")
 def my_requests(request: Request, db: DB, user: CurrentUser):
     rows = db.scalars(
-        select(PrintRequest).where(PrintRequest.requester_id == user.id).order_by(PrintRequest.created_at.desc())
+        select(PrintRequest).where(PrintRequest.requester_id == user.id, PrintRequest.requester_hidden_at.is_(None))
+        .order_by(PrintRequest.created_at.desc())
     ).all()
     active = [r for r in rows if r.status_enum in OPEN_STATUSES]
     past = [r for r in rows if r.status_enum not in OPEN_STATUSES]
@@ -87,6 +97,28 @@ def _requester_choices(db, user: User) -> list[User]:
 
 
 OTHER_COLOUR = "__other__"
+
+
+def _parse_filament(material: str, color: str, color_other: str, filament_url: str) -> tuple:
+    """Form values -> (material, colour, filament link), each possibly None. Raises ValueError with a message."""
+    chosen_material = filament.canonical_material(material)
+    if material.strip() and not chosen_material:
+        raise ValueError("Choose a filament type from the list.")
+    # "Another colour…" means a colour (and maybe a product link) that isn't in stock.
+    chosen_color = (color_other if color == OTHER_COLOUR else color).strip()[:50] or None
+    url = filament_url.strip() if color == OTHER_COLOUR else ""
+    if url and not url.lower().startswith(("https://", "http://")):
+        raise ValueError("The filament link must start with https:// or http://.")
+    return chosen_material, chosen_color, url[:2000] or None
+
+
+def _filament_form(pr: PrintRequest, stock) -> dict:
+    """The picker's values for a request's current filament."""
+    in_stock = pr.color is not None and pr.color in stock.colours.get(pr.material or "", [])
+    if pr.color and not in_stock:
+        return {"material": pr.material, "color": OTHER_COLOUR, "color_other": pr.color,
+                "filament_url": pr.filament_url}
+    return {"material": pr.material, "color": pr.color or ""}
 
 
 def _form_page(request: Request, db, user: User, form: dict, error: str | None = None, status_code: int = 200):
@@ -149,14 +181,12 @@ async def new_request_submit(
         title = clean_filename(uploads[0].filename or "").rsplit(".", 1)[0] or "Untitled"
     if not 1 <= quantity <= 100:
         return fail("Quantity must be between 1 and 100.")
-    chosen_material = filament.canonical_material(material)
-    if material.strip() and not chosen_material:
-        return fail("Choose a filament type from the list.")
-    # "Another colour…" means a colour (and maybe a product link) that isn't in stock.
-    chosen_color = (color_other if color == OTHER_COLOUR else color).strip()[:50] or None
-    filament_url = filament_url.strip() if color == OTHER_COLOUR else ""
-    if filament_url and not filament_url.lower().startswith(("https://", "http://")):
-        return fail("The filament link must start with https:// or http://.")
+    if not features.get_settings(db).filament_choice:
+        material = color = color_other = filament_url = ""  # switched off under Admin → Features
+    try:
+        chosen_material, chosen_color, chosen_url = _parse_filament(material, color, color_other, filament_url)
+    except ValueError as exc:
+        return fail(str(exc))
     due: date | None = None
     if needed_by:
         try:
@@ -173,7 +203,7 @@ async def new_request_submit(
         quantity=quantity,
         material=chosen_material,
         color=chosen_color,
-        filament_url=filament_url[:2000] or None,
+        filament_url=chosen_url,
         needed_by=due,
         requester_notes=notes.strip()[:5000] or None,
         status=Status.PENDING,
@@ -205,9 +235,42 @@ def request_detail(request: Request, db: DB, user: CurrentUser, request_id: int)
     mw_block = None
     if user.is_admin and pr.source_site == "makerworld":
         mw_block = makerworld_account.can_download(makerworld_account.get_settings(db))
-    est = estimate.for_request(db, pr) if pr.scrape_status != "queued" else None
-    return render(request, "request_detail.html", user=user, pr=pr, mw_block=mw_block, est=est,
-                  filament_status=filament.load_stock(db).status(pr.material, pr.color))
+    show = features.snapshot(db).show_estimate(user)
+    est = estimate.for_request(db, pr) if show and pr.scrape_status != "queued" else None
+    stock = filament.load_stock(db)
+    # The requester has now seen the printer's changes: show the flag this once, then clear it.
+    changed = bool(pr.admin_changed_at) and user.id == pr.requester_id
+    if changed:
+        pr.admin_changed_at = None
+        db.commit()
+        flash(request, "The printer changed this request. The History section at the bottom shows what changed.", "info")
+    return render(request, "request_detail.html", user=user, pr=pr, mw_block=mw_block, est=est, changed=changed,
+                  filament_status=stock.status(pr.material, pr.color), stock=stock,
+                  materials=list(filament.MATERIALS), other_colour=OTHER_COLOUR, form=_filament_form(pr, stock))
+
+
+@router.post("/requests/{request_id}/filament", dependencies=[CSRF])
+def change_filament(request: Request, db: DB, user: CurrentUser, request_id: int,
+                    material: Annotated[str, Form()] = "", color: Annotated[str, Form()] = "",
+                    color_other: Annotated[str, Form()] = "", filament_url: Annotated[str, Form()] = ""):
+    """The requester (while the request is awaiting review) or an admin picks the filament."""
+    pr = get_visible_request(db, request_id, user)
+    if not features.get_settings(db).filament_choice:
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not user.is_admin and pr.status_enum != Status.PENDING:
+        raise HTTPException(status_code=400, detail="The filament can't be changed at this stage.")
+    before = describe_filament(pr.material, pr.color)
+    try:
+        pr.material, pr.color, pr.filament_url = _parse_filament(material, color, color_other, filament_url)
+    except ValueError as exc:
+        flash(request, str(exc), "error")
+        return RedirectResponse(f"/requests/{pr.id}#change-filament", status_code=303)
+    after = describe_filament(pr.material, pr.color)
+    if after != before:
+        record_admin_change(db, pr, user, f"Filament: {before} → {after}")
+    db.commit()
+    flash(request, "Filament updated.", "success")
+    return RedirectResponse(f"/requests/{pr.id}", status_code=303)
 
 
 @router.get("/requests/{request_id}/scrape-status")
@@ -226,10 +289,15 @@ async def add_files(
     files: Annotated[list[UploadFile] | None, File()] = None,
 ):
     pr = get_visible_request(db, request_id, user)
-    if not user.is_admin and pr.status_enum not in {Status.PENDING, Status.PLANNED}:
+    # Once the printer has selected a request, only admins change it.
+    if not user.is_admin and pr.status_enum != Status.PENDING:
         raise HTTPException(status_code=400, detail="Files can't be added at this stage.")
     uploads = _real_uploads(files)
+    count = len(pr.files)
     errors = await _store_uploads(db, pr, uploads, user)
+    added = [f.original_name for f in pr.files[count:]]
+    if added:
+        record_admin_change(db, pr, user, "Files added: " + ", ".join(added))
     db.commit()
     for e in errors:
         flash(request, e, "error")
@@ -247,10 +315,23 @@ def delete_file(request: Request, db: DB, user: CurrentUser, request_id: int, fi
     if not user.is_admin and (pr.status_enum != Status.PENDING or rf.uploaded_by_id != user.id):
         raise HTTPException(status_code=403, detail="You can only remove your own uploads while the request is pending.")
     file_path(pr.id, rf.stored_name).unlink(missing_ok=True)
+    record_admin_change(db, pr, user, f"File removed: {rf.original_name}")
     db.delete(rf)
     db.commit()
     flash(request, "File removed.", "success")
     return RedirectResponse(f"/requests/{pr.id}", status_code=303)
+
+
+@router.post("/requests/{request_id}/hide", dependencies=[CSRF])
+def hide_request(request: Request, db: DB, user: CurrentUser, request_id: int):
+    """The requester removes a finished request from their own list. Admins keep it."""
+    pr = get_visible_request(db, request_id, user)
+    if pr.requester_id != user.id or pr.status_enum in OPEN_STATUSES:
+        raise HTTPException(status_code=400, detail="Only your own finished requests can be removed from your list.")
+    pr.requester_hidden_at = utcnow()
+    db.commit()
+    flash(request, f"Removed “{pr.title}” from your history.", "success")
+    return RedirectResponse("/requests", status_code=303)
 
 
 @router.post("/requests/{request_id}/cancel", dependencies=[CSRF])

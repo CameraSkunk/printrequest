@@ -18,7 +18,9 @@
         <a href="/admin" class="{{ 'active' if path == '/admin' }}">Board</a>
       {% endif %}
       <a href="/requests" class="{{ 'active' if path == '/requests' }}">My requests</a>
-      <a href="/messages" class="{{ 'active' if path.startswith('/messages') }}">Messages{% if unread_messages %} <span class="badge" title="{{ unread_messages }} unread">{{ unread_messages }}</span><span class="sr-only"> unread</span>{% endif %}</a>
+      {% if features.messages %}
+        <a href="/messages" class="{{ 'active' if path.startswith('/messages') }}">Messages{% if unread_messages %} <span class="badge" title="{{ unread_messages }} unread">{{ unread_messages }}</span><span class="sr-only"> unread</span>{% endif %}</a>
+      {% endif %}
       <a class="btn btn-sm" href="/requests/new">+ New request</a>
       {% if user.is_admin %}
         <a href="/admin/overview" class="{{ 'active' if path.startswith('/admin/') and not path.startswith('/admin/requests') }}">Admin</a>

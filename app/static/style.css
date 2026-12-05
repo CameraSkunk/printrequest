@@ -154,6 +154,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .pill-completed { background: var(--ok-soft); color: var(--ok); }
 .pill-rejected { background: var(--danger-soft); color: var(--danger); }
 .pill-cancelled { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+.pill-changed { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.req-pills { display: inline-flex; gap: 0.3rem; flex-wrap: wrap; justify-content: flex-end; }
 
 /* Thumbnails */
 .thumb, .thumb-sm, .thumb-lg { object-fit: cover; border-radius: 8px; background: var(--bg); flex: none; border: 1px solid var(--border); }
@@ -168,6 +170,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
   display: flex; gap: 0.9rem; align-items: center; padding: 0.75rem; color: var(--text);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
+.req-item { display: flex; gap: 0.5rem; align-items: center; }
+.req-item .req-row { flex: 1; min-width: 0; }
 .req-row:hover { border-color: var(--accent); text-decoration: none; }
 .req-main { flex: 1; min-width: 0; }
 .req-main .note { margin: 0.35rem 0 0; }

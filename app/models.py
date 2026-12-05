@@ -143,6 +143,10 @@ class PrintRequest(Base):
     status_changed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     # Admin-only tidying: finished requests moved off the board into the compact Archive column.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    # Set when an admin changes the request (filament, files); cleared when the requester opens it.
+    admin_changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Set when the requester removes a finished request from their own list; admins still see it.
+    requester_hidden_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     requester: Mapped[User] = relationship(back_populates="requests")
     files: Mapped[list[RequestFile]] = relationship(
@@ -258,6 +262,18 @@ class EstimateSettings(Base):
     wall_mm: Mapped[float] = mapped_column(Float, default=1.0)
 
 
+class FeatureSettings(Base):
+    """Single row (id=1): optional features the admin can switch off (Admin → Features)."""
+
+    __tablename__ = "feature_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # everyone | admins | off
+    estimates: Mapped[str] = mapped_column(String(10), default="everyone", server_default="everyone")
+    filament_choice: Mapped[bool] = mapped_column(default=True, server_default=text("1"))
+    messages: Mapped[bool] = mapped_column(default=True, server_default=text("1"))
+
+
 class Conversation(Base):
     """A message thread between one user and the printer (all admins share the printer's side).
 
@@ -325,6 +341,8 @@ class StatusEvent(Base):
     from_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     to_status: Mapped[str] = mapped_column(String(20))
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # None for status changes and notes; "change" when an admin changed the request itself.
+    kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     request: Mapped[PrintRequest] = relationship(back_populates="events")

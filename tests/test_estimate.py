@@ -183,7 +183,8 @@ def test_cant_be_provided_when_unreadable_unpriced_or_no_type(admin, invite_user
     _add_filament(admin)
     rid = _new(sam, [("cube.stl", stl_binary(), "model/stl")], material="")
     card = _card(sam.get(f"/requests/{rid}").text)
-    assert "Cost estimate can't be provided" in card and "no filament type was chosen" in card
+    assert "Depends on the filament" in card and "Cost estimate can't be provided" not in card
+    assert "No filament type has been chosen" in card and "Choose a filament" in card
     assert "By filament type:" in card and "PLA <strong>$1.56</strong>" in card
 
 
