@@ -175,6 +175,10 @@ Found a security problem? Please report it privately through [GitHub's security 
 
 No local Python needed; everything runs in Docker. See [docs/development.md](docs/development.md) for running the tests, the project layout and adding migrations, and [docs/releasing.md](docs/releasing.md) for how releases and automatic security updates work.
 
+## How it's built
+
+Print Requests is written largely with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant. I decide what it does, review and test every change, and run it for my own printer. It has an automated test suite and CI on every change, but treat it like any small hobby project: read the release notes and keep backups.
+
 ## Contributing
 
 Bug reports and ideas are welcome as issues. Pull requests are welcome too, but this is a personal project, so please open an issue first for anything big. Changes are reviewed and merged by the maintainer.
