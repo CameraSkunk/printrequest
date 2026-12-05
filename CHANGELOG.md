@@ -10,6 +10,8 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-05
+
 ### Added
 - **Admin → Features**: switch off what you don't want people to use. Everything starts on, so nothing changes until you do.
   - **Cost estimates**: shown to requesters and admins, admins only, or off.
