@@ -154,6 +154,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .pill-completed { background: var(--ok-soft); color: var(--ok); }
 .pill-rejected { background: var(--danger-soft); color: var(--danger); }
 .pill-cancelled { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+.pill-changed { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.req-pills { display: inline-flex; gap: 0.3rem; flex-wrap: wrap; justify-content: flex-end; }
 
 /* Thumbnails */
 .thumb, .thumb-sm, .thumb-lg { object-fit: cover; border-radius: 8px; background: var(--bg); flex: none; border: 1px solid var(--border); }

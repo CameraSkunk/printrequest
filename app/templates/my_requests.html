@@ -24,7 +24,7 @@
           <div class="note small">{{ pr.admin_note }}</div>
         {% endif %}
       </div>
-      {{ status_pill(pr) }}
+      <span class="req-pills">{{ status_pill(pr) }}{% if pr.admin_changed_at %} <span class="pill pill-changed" title="The printer changed this request. Open it to see what changed.">Changed</span>{% endif %}</span>
     </a>
   </li>
   {% endfor %}

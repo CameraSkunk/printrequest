@@ -143,6 +143,8 @@ class PrintRequest(Base):
     status_changed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     # Admin-only tidying: finished requests moved off the board into the compact Archive column.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    # Set when an admin changes the request (filament, files); cleared when the requester opens it.
+    admin_changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     requester: Mapped[User] = relationship(back_populates="requests")
     files: Mapped[list[RequestFile]] = relationship(
@@ -337,6 +339,8 @@ class StatusEvent(Base):
     from_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     to_status: Mapped[str] = mapped_column(String(20))
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # None for status changes and notes; "change" when an admin changed the request itself.
+    kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     request: Mapped[PrintRequest] = relationship(back_populates="events")

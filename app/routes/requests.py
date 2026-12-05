@@ -13,7 +13,7 @@ from ..deps import DB, CurrentUser, OptionalUser, get_visible_request
 from ..models import OPEN_STATUSES, CompletionPhoto, PrintRequest, RequestFile, Status, StatusEvent, User
 from ..scraper import SITE_LABELS, InvalidURL, detect_site, run_scrape
 from ..security import csrf_protect
-from ..services import change_status
+from ..services import change_status, describe_filament, record_admin_change
 from ..storage import (
     IMAGE_MEDIA_TYPES,
     MODEL_EXTENSIONS,
@@ -228,7 +228,13 @@ def request_detail(request: Request, db: DB, user: CurrentUser, request_id: int)
     show = features.snapshot(db).show_estimate(user)
     est = estimate.for_request(db, pr) if show and pr.scrape_status != "queued" else None
     stock = filament.load_stock(db)
-    return render(request, "request_detail.html", user=user, pr=pr, mw_block=mw_block, est=est,
+    # The requester has now seen the printer's changes: show the flag this once, then clear it.
+    changed = bool(pr.admin_changed_at) and user.id == pr.requester_id
+    if changed:
+        pr.admin_changed_at = None
+        db.commit()
+        flash(request, "The printer changed this request. The History section at the bottom shows what changed.", "info")
+    return render(request, "request_detail.html", user=user, pr=pr, mw_block=mw_block, est=est, changed=changed,
                   filament_status=stock.status(pr.material, pr.color), stock=stock,
                   materials=list(filament.MATERIALS), other_colour=OTHER_COLOUR, form=_filament_form(pr, stock))
 
@@ -243,11 +249,15 @@ def change_filament(request: Request, db: DB, user: CurrentUser, request_id: int
         raise HTTPException(status_code=404, detail="Not found.")
     if not user.is_admin and pr.status_enum != Status.PENDING:
         raise HTTPException(status_code=400, detail="The filament can't be changed at this stage.")
+    before = describe_filament(pr.material, pr.color)
     try:
         pr.material, pr.color, pr.filament_url = _parse_filament(material, color, color_other, filament_url)
     except ValueError as exc:
         flash(request, str(exc), "error")
         return RedirectResponse(f"/requests/{pr.id}#change-filament", status_code=303)
+    after = describe_filament(pr.material, pr.color)
+    if after != before:
+        record_admin_change(db, pr, user, f"Filament: {before} → {after}")
     db.commit()
     flash(request, "Filament updated.", "success")
     return RedirectResponse(f"/requests/{pr.id}", status_code=303)
@@ -273,7 +283,11 @@ async def add_files(
     if not user.is_admin and pr.status_enum != Status.PENDING:
         raise HTTPException(status_code=400, detail="Files can't be added at this stage.")
     uploads = _real_uploads(files)
+    count = len(pr.files)
     errors = await _store_uploads(db, pr, uploads, user)
+    added = [f.original_name for f in pr.files[count:]]
+    if added:
+        record_admin_change(db, pr, user, "Files added: " + ", ".join(added))
     db.commit()
     for e in errors:
         flash(request, e, "error")
@@ -291,6 +305,7 @@ def delete_file(request: Request, db: DB, user: CurrentUser, request_id: int, fi
     if not user.is_admin and (pr.status_enum != Status.PENDING or rf.uploaded_by_id != user.id):
         raise HTTPException(status_code=403, detail="You can only remove your own uploads while the request is pending.")
     file_path(pr.id, rf.stored_name).unlink(missing_ok=True)
+    record_admin_change(db, pr, user, f"File removed: {rf.original_name}")
     db.delete(rf)
     db.commit()
     flash(request, "File removed.", "success")

@@ -21,6 +21,8 @@
       {% if pr.author %} · by {{ pr.author }}{% endif %}
     </div>
     <div class="detail-status">{{ status_pill(pr, admin=is_admin) }}
+      {% if changed %}<span class="pill pill-changed">Changed</span>{% endif %}
+      {% if is_admin and pr.admin_changed_at %}<span class="muted small">{{ pr.requester.display_name }} hasn't opened it since your changes</span>{% endif %}
       {% if is_admin and pr.archived_at %}<span class="pill pill-cancelled">Archived {{ pr.archived_at | d }}</span>{% endif %}
       {% if is_admin %}<span class="muted small">Requester sees: “{{ pr.requester_label }}”</span>{% endif %}
     </div>
@@ -291,7 +293,7 @@
   </form>
 {% endif %}
 
-<section class="card">
+<section class="card" id="history">
   <h2>History</h2>
   <ul class="timeline">
     {% for e in pr.events | reverse %}
@@ -299,6 +301,8 @@
         <span class="muted small">{{ e.created_at | dt | safe }}</span>
         {% if e.from_status is none %}
           Submitted{% if e.actor and is_admin %} by {{ e.actor.display_name }}{% if e.actor_id != pr.requester_id %} for {{ pr.requester.display_name }}{% endif %}{% endif %}
+        {% elif e.kind == 'change' %}
+          Changed by the printer{% if is_admin and e.actor %} <span class="muted small">({{ e.actor.display_name }})</span>{% endif %}
         {% elif e.from_status == e.to_status %}
           Note added
         {% else %}

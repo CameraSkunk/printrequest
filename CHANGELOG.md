@@ -18,6 +18,8 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 - **Change filament** on a request page: the requester can choose or change the filament while the request is awaiting review, and admins at any time. The estimate and stock badge update straight away.
 
+- **"Changed" flag**: when an admin changes someone's request (filament, or adding/removing files), the requester sees **Changed** next to its status in My requests until they open it. The request's History lists what changed, and admins see whether the requester has looked yet.
+
 ### Changed
 - Once an admin selects a request (or moves it further), only admins can change it: requesters can no longer upload files to a selected request.
 - With no filament type chosen, the estimate now says "Depends on the filament" and lists the cost in each type, instead of "Cost estimate can't be provided" followed by prices.
