@@ -38,6 +38,7 @@
 
   <label>Quantity <input type="number" name="quantity" min="1" max="100" value="{{ form.quantity or 1 }}" class="qty"></label>
 
+  {% if features.filament_choice %}
   <fieldset class="filament-pick stack">
     <legend>Filament</legend>
     <div class="grid-2">
@@ -70,6 +71,7 @@
     </div>
     <p class="hint" id="filament-status" aria-live="polite"></p>
   </fieldset>
+  {% endif %}
 
   <label>Needed by <span class="muted">(optional)</span>
     <input type="date" name="needed_by" value="{{ form.needed_by or '' }}">

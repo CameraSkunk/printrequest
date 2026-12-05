@@ -6,7 +6,7 @@
 {% set is_owner = pr.requester_id == user.id %}
 <div class="page-head small">
   <a href="{{ '/admin' if is_admin else '/requests' }}">← Back</a>
-  {% if is_admin or is_owner %}<a class="btn btn-xs btn-secondary" href="/messages/new?request_id={{ pr.id }}">{{ 'Message ' ~ pr.requester.display_name if is_admin and not is_owner else 'Message about this request' }}</a>{% endif %}
+  {% if (is_admin or is_owner) and features.messages %}<a class="btn btn-xs btn-secondary" href="/messages/new?request_id={{ pr.id }}">{{ 'Message ' ~ pr.requester.display_name if is_admin and not is_owner else 'Message about this request' }}</a>{% endif %}
 </div>
 
 <div class="detail-head">
@@ -59,10 +59,12 @@
     <dl class="kv">
       {% if is_admin %}<dt>Requested by</dt><dd>{{ pr.requester.display_name }} <span class="muted">({{ pr.requester.email }})</span></dd>{% endif %}
       <dt>Quantity</dt><dd>{{ pr.quantity }}</dd>
+      {% if features.filament_choice or pr.material or pr.color %}
       <dt>Material</dt><dd>{{ pr.material or 'Any' }}</dd>
       <dt>Colour</dt><dd>{{ pr.color or 'Any' }}
         {% if filament_status == 'available' %}<span class="pill pill-completed">In stock</span>
         {% elif filament_status == 'order' %}<span class="pill pill-pending">Needs ordering</span>{% endif %}</dd>
+      {% endif %}
       {% if pr.filament_url %}<dt>Filament link</dt><dd><a href="{{ pr.filament_url }}" target="_blank" rel="noopener noreferrer nofollow" class="break">{{ pr.filament_url | truncate(70) }}</a></dd>{% endif %}
       {% if pr.needed_by %}<dt>Needed by</dt><dd>{{ pr.needed_by | d }}</dd>{% endif %}
       <dt>Submitted</dt><dd>{{ pr.created_at | dt | safe }}</dd>
@@ -108,9 +110,9 @@
   </section>
 </div>
 
-{% if pr.files or pr.scrape_status == 'queued' or pr.makerworld.profiles %}
+{% if features.show_estimate(user) and (pr.files or pr.scrape_status == 'queued' or pr.makerworld.profiles) %}
 <section class="card" id="estimate">
-  <h2>Cost estimate</h2>
+  <h2>Cost estimate{% if features.estimates == 'admins' %} <span class="pill pill-cancelled" title="Requesters don't see this">Admins only</span>{% endif %}</h2>
   {% if est is none %}
     <p class="muted">Available once the import finishes.</p>
   {% else %}
@@ -118,7 +120,8 @@
     {% if est.total_cents is not none %}
       <p class="estimate-total">≈ {{ est.money(est.total_cents) }}</p>
       <p class="muted small">{{ est.material }}{% if pr.color %} {{ pr.color }}{% endif %} · {{ est.quantity }} cop{{ 'ies' if est.quantity != 1 else 'y' }} · about {{ '%.0f' | format(est.total_grams) }} g of filament{% if partial %} · only the files that could be read{% endif %}</p>
-    {% else %}
+    {% elif features.filament_choice or est.material or not est.alternatives %}
+      {# With filament choice switched off there's no type to price, so the by-type list below is the estimate. #}
       <p class="estimate-total muted">Cost estimate can't be provided</p>
       <p class="muted small">Because {{ est.reason }}.</p>
     {% endif %}

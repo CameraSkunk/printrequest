@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import select
 
-from .. import estimate, filament, mailer, makerworld_account, photos
+from .. import estimate, features, filament, mailer, makerworld_account, photos
 from ..config import settings
 from ..deps import DB, CurrentUser, OptionalUser, get_visible_request
 from ..models import OPEN_STATUSES, CompletionPhoto, PrintRequest, RequestFile, Status, StatusEvent, User
@@ -149,6 +149,8 @@ async def new_request_submit(
         title = clean_filename(uploads[0].filename or "").rsplit(".", 1)[0] or "Untitled"
     if not 1 <= quantity <= 100:
         return fail("Quantity must be between 1 and 100.")
+    if not features.get_settings(db).filament_choice:
+        material = color = color_other = filament_url = ""  # switched off under Admin → Features
     chosen_material = filament.canonical_material(material)
     if material.strip() and not chosen_material:
         return fail("Choose a filament type from the list.")
@@ -205,7 +207,8 @@ def request_detail(request: Request, db: DB, user: CurrentUser, request_id: int)
     mw_block = None
     if user.is_admin and pr.source_site == "makerworld":
         mw_block = makerworld_account.can_download(makerworld_account.get_settings(db))
-    est = estimate.for_request(db, pr) if pr.scrape_status != "queued" else None
+    show = features.snapshot(db).show_estimate(user)
+    est = estimate.for_request(db, pr) if show and pr.scrape_status != "queued" else None
     return render(request, "request_detail.html", user=user, pr=pr, mw_block=mw_block, est=est,
                   filament_status=filament.load_stock(db).status(pr.material, pr.color))
 

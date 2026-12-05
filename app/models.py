@@ -258,6 +258,18 @@ class EstimateSettings(Base):
     wall_mm: Mapped[float] = mapped_column(Float, default=1.0)
 
 
+class FeatureSettings(Base):
+    """Single row (id=1): optional features the admin can switch off (Admin → Features)."""
+
+    __tablename__ = "feature_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # everyone | admins | off
+    estimates: Mapped[str] = mapped_column(String(10), default="everyone", server_default="everyone")
+    filament_choice: Mapped[bool] = mapped_column(default=True, server_default=text("1"))
+    messages: Mapped[bool] = mapped_column(default=True, server_default=text("1"))
+
+
 class Conversation(Base):
     """A message thread between one user and the printer (all admins share the printer's side).
 

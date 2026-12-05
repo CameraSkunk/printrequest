@@ -10,6 +10,15 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 ## [Unreleased]
 
+### Added
+- **Admin → Features**: switch off what you don't want people to use. Everything starts on, so nothing changes until you do.
+  - **Cost estimates**: shown to requesters and admins, admins only, or off.
+  - **Filament choice**: when off, the new-request form has no filament section. The filament inventory stays, and existing requests keep their choice.
+  - **Messages**: when off, Messages disappears for everyone and no message emails or digests are sent. Conversations are kept and come back when it's switched on again.
+
+### Fixed
+- The Filament admin page's browser tab title showed form markup instead of "Filament".
+
 ## [0.14.2] - 2026-12-05
 
 ### Security

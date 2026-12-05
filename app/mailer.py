@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from . import crypto, filament, photos
 from .config import settings
 from .db import SessionLocal
+from .features import get_settings as get_features
 from .models import REQUESTER_LABELS, EmailSettings, Message, PrintRequest, Status, StatusEvent, User, utcnow
 
 log = logging.getLogger("printrequest.mail")
@@ -345,7 +346,7 @@ def notify_message(message_id: int) -> None:
     with SessionLocal() as db:
         cfg = get_settings(db)
         msg = db.get(Message, message_id)
-        if msg is None or not cfg.enabled:
+        if msg is None or not cfg.enabled or not get_features(db).messages:
             return
         conv = msg.conversation
         url = _url(f"/messages/{conv.id}")

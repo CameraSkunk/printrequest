@@ -27,7 +27,7 @@
         <td>{{ counts.get(u.id, 0) }}</td>
         <td class="small">{{ u.last_login_at | dt | safe if u.last_login_at else '—' }}</td>
         <td><div class="row">
-          {% if not u.is_admin and u.is_active %}<a class="btn btn-xs btn-secondary" href="/messages/new?to={{ u.id }}">Message</a>{% endif %}
+          {% if not u.is_admin and u.is_active and features.messages %}<a class="btn btn-xs btn-secondary" href="/messages/new?to={{ u.id }}">Message</a>{% endif %}
           <form method="post" action="/admin/users/{{ u.id }}/reset-link" class="inline">{{ csrf() }}<button class="btn btn-xs btn-secondary" title="{{ 'Emails a reset link to ' ~ u.email if can_email else 'Shows a reset link for you to send' }}">{{ 'Email reset link' if can_email else 'Reset link' }}</button></form>
           {% if u.id != user.id %}
             <form method="post" action="/admin/users/{{ u.id }}/toggle-admin" class="inline" data-confirm="{{ 'Remove admin rights from' if u.is_admin else 'Make' }} {{ u.display_name }}{{ '' if u.is_admin else ' an admin' }}?">{{ csrf() }}<button class="btn btn-xs btn-secondary">{{ 'Revoke admin' if u.is_admin else 'Make admin' }}</button></form>

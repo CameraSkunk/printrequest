@@ -5,13 +5,20 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from .. import mailer, messaging
+from .. import features, mailer, messaging
 from ..deps import DB, CurrentUser, get_visible_request
 from ..models import PrintRequest, User
 from ..security import csrf_protect
 from ..templating import flash, render
 
-router = APIRouter()
+
+def messages_enabled(db: DB) -> None:
+    """Admin → Features can switch messages off: then every page here is "not found"."""
+    if not features.get_settings(db).messages:
+        raise HTTPException(status_code=404, detail="Not found.")
+
+
+router = APIRouter(dependencies=[Depends(messages_enabled)])
 CSRF = Depends(csrf_protect)
 
 

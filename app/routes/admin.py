@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
-from .. import accounts, crypto, estimate, filament, mailer, makerworld_account, photos
+from .. import accounts, crypto, estimate, features, filament, mailer, makerworld_account, photos
 from ..config import settings
 from ..deps import DB, AdminUser, require_admin
 from ..models import (
@@ -270,6 +270,27 @@ def send_photos(request: Request, db: DB, admin: AdminUser, request_id: int):
     else:
         flash(request, f"Emailed the photos to {pr.requester.display_name}.", "success")
     return RedirectResponse(f"/requests/{pr.id}#photos", status_code=303)
+
+
+# --- Features ------------------------------------------------------------------------
+
+@router.get("/features")
+def features_page(request: Request, db: DB, admin: AdminUser):
+    return render(request, "admin/features.html", user=admin, cfg=features.get_settings(db),
+                  estimate_choices=features.ESTIMATE_CHOICES)
+
+
+@router.post("/features", dependencies=[CSRF])
+def features_save(request: Request, db: DB, admin: AdminUser, estimates: Annotated[str, Form()] = "",
+                  filament_choice: Annotated[bool, Form()] = False, messages: Annotated[bool, Form()] = False):
+    if estimates not in features.ESTIMATE_CHOICES:
+        flash(request, "Choose who sees cost estimates.", "error")
+        return RedirectResponse("/admin/features", status_code=303)
+    cfg = features.get_settings(db)
+    cfg.estimates, cfg.filament_choice, cfg.messages = estimates, filament_choice, messages
+    db.commit()
+    flash(request, "Features saved.", "success")
+    return RedirectResponse("/admin/features", status_code=303)
 
 
 # --- Filament inventory -------------------------------------------------------------
