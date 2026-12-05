@@ -170,6 +170,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
   display: flex; gap: 0.9rem; align-items: center; padding: 0.75rem; color: var(--text);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
+.req-item { display: flex; gap: 0.5rem; align-items: center; }
+.req-item .req-row { flex: 1; min-width: 0; }
 .req-row:hover { border-color: var(--accent); text-decoration: none; }
 .req-main { flex: 1; min-width: 0; }
 .req-main .note { margin: 0.35rem 0 0; }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import status_pill, thumb with context %}
+{% from "_macros.html" import csrf, status_pill, thumb with context %}
 {% block title %}My requests{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -7,10 +7,10 @@
   <a class="btn" href="/requests/new">+ New request</a>
 </div>
 
-{% macro rows(items) %}
+{% macro rows(items, removable=false) %}
 <ul class="req-list">
   {% for pr in items %}
-  <li>
+  <li class="{{ 'req-item' if removable }}">
     <a class="req-row" href="/requests/{{ pr.id }}">
       {{ thumb(pr) }}
       <div class="req-main">
@@ -26,6 +26,11 @@
       </div>
       <span class="req-pills">{{ status_pill(pr) }}{% if pr.admin_changed_at %} <span class="pill pill-changed" title="The printer changed this request. Open it to see what changed.">Changed</span>{% endif %}</span>
     </a>
+    {% if removable %}
+      <form method="post" action="/requests/{{ pr.id }}/hide" data-confirm="Remove “{{ pr.title }}” from your history?">
+        {{ csrf() }}<button class="btn btn-xs btn-secondary" type="submit" aria-label="Remove {{ pr.title }} from your history">Remove</button>
+      </form>
+    {% endif %}
   </li>
   {% endfor %}
 </ul>
@@ -45,6 +50,7 @@
 {% endif %}
 {% if past %}
   <h2>History</h2>
-  {{ rows(past) }}
+  {{ rows(past, removable=true) }}
+  <p class="hint">Removing a finished request only takes it off your list. The printer keeps their copy.</p>
 {% endif %}
 {% endblock %}

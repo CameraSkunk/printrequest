@@ -22,6 +22,7 @@
     </div>
     <div class="detail-status">{{ status_pill(pr, admin=is_admin) }}
       {% if changed %}<span class="pill pill-changed">Changed</span>{% endif %}
+      {% if is_admin and pr.requester_hidden_at and pr.requester_id != user.id %}<span class="muted small">{{ pr.requester.display_name }} removed it from their list</span>{% endif %}
       {% if is_admin and pr.admin_changed_at %}<span class="muted small">{{ pr.requester.display_name }} hasn't opened it since your changes</span>{% endif %}
       {% if is_admin and pr.archived_at %}<span class="pill pill-cancelled">Archived {{ pr.archived_at | d }}</span>{% endif %}
       {% if is_admin %}<span class="muted small">Requester sees: “{{ pr.requester_label }}”</span>{% endif %}
@@ -290,6 +291,10 @@
 {% elif is_owner and pr.status == 'pending' %}
   <form method="post" action="/requests/{{ pr.id }}/cancel" data-confirm="Cancel this request?" class="mt">
     {{ csrf() }}<button class="btn btn-secondary btn-sm" type="submit">Cancel request</button>
+  </form>
+{% elif is_owner and pr.status in ('completed', 'rejected', 'cancelled') and not pr.requester_hidden_at %}
+  <form method="post" action="/requests/{{ pr.id }}/hide" data-confirm="Remove this request from your history? The printer keeps their copy." class="mt">
+    {{ csrf() }}<button class="btn btn-secondary btn-sm" type="submit">Remove from my history</button>
   </form>
 {% endif %}
 

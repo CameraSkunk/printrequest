@@ -145,6 +145,8 @@ class PrintRequest(Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
     # Set when an admin changes the request (filament, files); cleared when the requester opens it.
     admin_changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Set when the requester removes a finished request from their own list; admins still see it.
+    requester_hidden_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     requester: Mapped[User] = relationship(back_populates="requests")
     files: Mapped[list[RequestFile]] = relationship(

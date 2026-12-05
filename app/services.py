@@ -16,6 +16,7 @@ def change_status(
         pr.status_changed_at = utcnow()
         if to in OPEN_STATUSES:
             pr.archived_at = None  # reopening (e.g. for a reprint) brings it back onto the board
+            pr.requester_hidden_at = None  # ...and back into the requester's list
     if note:
         # Notes sent with a status change are visible to the requester.
         pr.admin_note = note

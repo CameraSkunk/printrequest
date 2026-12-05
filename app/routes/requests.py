@@ -10,7 +10,16 @@ from sqlalchemy import select
 from .. import estimate, features, filament, mailer, makerworld_account, photos
 from ..config import settings
 from ..deps import DB, CurrentUser, OptionalUser, get_visible_request
-from ..models import OPEN_STATUSES, CompletionPhoto, PrintRequest, RequestFile, Status, StatusEvent, User
+from ..models import (
+    OPEN_STATUSES,
+    CompletionPhoto,
+    PrintRequest,
+    RequestFile,
+    Status,
+    StatusEvent,
+    User,
+    utcnow,
+)
 from ..scraper import SITE_LABELS, InvalidURL, detect_site, run_scrape
 from ..security import csrf_protect
 from ..services import change_status, describe_filament, record_admin_change
@@ -71,7 +80,8 @@ def home(user: OptionalUser):
 @router.get("/requests")
 def my_requests(request: Request, db: DB, user: CurrentUser):
     rows = db.scalars(
-        select(PrintRequest).where(PrintRequest.requester_id == user.id).order_by(PrintRequest.created_at.desc())
+        select(PrintRequest).where(PrintRequest.requester_id == user.id, PrintRequest.requester_hidden_at.is_(None))
+        .order_by(PrintRequest.created_at.desc())
     ).all()
     active = [r for r in rows if r.status_enum in OPEN_STATUSES]
     past = [r for r in rows if r.status_enum not in OPEN_STATUSES]
@@ -310,6 +320,18 @@ def delete_file(request: Request, db: DB, user: CurrentUser, request_id: int, fi
     db.commit()
     flash(request, "File removed.", "success")
     return RedirectResponse(f"/requests/{pr.id}", status_code=303)
+
+
+@router.post("/requests/{request_id}/hide", dependencies=[CSRF])
+def hide_request(request: Request, db: DB, user: CurrentUser, request_id: int):
+    """The requester removes a finished request from their own list. Admins keep it."""
+    pr = get_visible_request(db, request_id, user)
+    if pr.requester_id != user.id or pr.status_enum in OPEN_STATUSES:
+        raise HTTPException(status_code=400, detail="Only your own finished requests can be removed from your list.")
+    pr.requester_hidden_at = utcnow()
+    db.commit()
+    flash(request, f"Removed “{pr.title}” from your history.", "success")
+    return RedirectResponse("/requests", status_code=303)
 
 
 @router.post("/requests/{request_id}/cancel", dependencies=[CSRF])
