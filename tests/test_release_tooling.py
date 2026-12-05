@@ -1,4 +1,5 @@
 import importlib.util
+import shutil
 import sys
 from pathlib import Path
 
@@ -53,3 +54,41 @@ def test_roll_requires_content():
 ])
 def test_image_path_detection(paths, tooling_only):
     assert dependabot_changes.is_tooling_only(paths) is tooling_only
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_pr_merged_after_dependabot_is_not_an_app_change(tmp_path, monkeypatch):
+    """A docs PR branched before a Dependabot merge, merged after it, must not block the security release."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "t")
+    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "t@example.com")
+    monkeypatch.setenv("GIT_COMMITTER_NAME", "t")
+    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "t@example.com")
+    git = dependabot_changes.git
+
+    def commit(path: str, text: str, message: str) -> str:
+        (tmp_path / path).write_text(text)
+        git("add", path)
+        git("commit", "-q", "-m", message)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q", "-b", "main")
+    commit("requirements.txt", "cryptography==1\n", "start")
+    commit("README.md", "hello\n", "readme")
+    git("tag", "v0.1.0")
+    git("checkout", "-q", "-b", "docs")
+    commit("README.md", "hello, with a note\n", "docs")
+    git("checkout", "-q", "-b", "bump", "main")
+    bot = {commit("requirements.txt", "cryptography==2\n", "Bump cryptography")}
+    git("checkout", "-q", "main")
+    git("merge", "-q", "--no-ff", "-m", "Merge bump", "bump")
+    bot.add(git("rev-parse", "HEAD"))
+    git("merge", "-q", "--no-ff", "-m", "Merge docs", "docs")
+
+    pr = {"number": 1, "title": "Bump cryptography from 1 to 2", "user": {"login": dependabot_changes.DEPENDABOT}}
+    monkeypatch.setattr(dependabot_changes, "prs_for_commit", lambda sha: [pr] if sha in bot else [])
+    with pytest.raises(SystemExit):
+        dependabot_changes.main()
+    assert "release=true" in (tmp_path / "out").read_text()

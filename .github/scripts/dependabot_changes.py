@@ -68,8 +68,10 @@ def main() -> None:
             for p in bot:
                 dependabot_prs[p["number"]] = p
             continue
-        files = git("diff-tree", "--no-commit-id", "--name-only", "-r", "-m", sha).split()
+        files = git("diff-tree", "--no-commit-id", "--name-only", "-r", "--diff-merges=first-parent", sha).split()
         # Merge commits of Dependabot PRs are matched above; anything else changing the image is manual work.
+        # Compare merges with their first parent only: against the other parent, a PR branched before a
+        # Dependabot merge would seem to include that merge's changes.
         if files and not is_tooling_only(files):
             manual_app_changes.append(sha[:7])
 
