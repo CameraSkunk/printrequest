@@ -16,6 +16,12 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
   - **Filament choice**: when off, the new-request form has no filament section. The filament inventory stays, and existing requests keep their choice.
   - **Messages**: when off, Messages disappears for everyone and no message emails or digests are sent. Conversations are kept and come back when it's switched on again.
 
+- **Change filament** on a request page: the requester can choose or change the filament while the request is awaiting review, and admins at any time. The estimate and stock badge update straight away.
+
+### Changed
+- Once an admin selects a request (or moves it further), only admins can change it: requesters can no longer upload files to a selected request.
+- With no filament type chosen, the estimate now says "Depends on the filament" and lists the cost in each type, instead of "Cost estimate can't be provided" followed by prices.
+
 ### Fixed
 - The Filament admin page's browser tab title showed form markup instead of "Filament".
 

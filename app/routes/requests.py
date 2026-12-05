@@ -89,6 +89,28 @@ def _requester_choices(db, user: User) -> list[User]:
 OTHER_COLOUR = "__other__"
 
 
+def _parse_filament(material: str, color: str, color_other: str, filament_url: str) -> tuple:
+    """Form values -> (material, colour, filament link), each possibly None. Raises ValueError with a message."""
+    chosen_material = filament.canonical_material(material)
+    if material.strip() and not chosen_material:
+        raise ValueError("Choose a filament type from the list.")
+    # "Another colour…" means a colour (and maybe a product link) that isn't in stock.
+    chosen_color = (color_other if color == OTHER_COLOUR else color).strip()[:50] or None
+    url = filament_url.strip() if color == OTHER_COLOUR else ""
+    if url and not url.lower().startswith(("https://", "http://")):
+        raise ValueError("The filament link must start with https:// or http://.")
+    return chosen_material, chosen_color, url[:2000] or None
+
+
+def _filament_form(pr: PrintRequest, stock) -> dict:
+    """The picker's values for a request's current filament."""
+    in_stock = pr.color is not None and pr.color in stock.colours.get(pr.material or "", [])
+    if pr.color and not in_stock:
+        return {"material": pr.material, "color": OTHER_COLOUR, "color_other": pr.color,
+                "filament_url": pr.filament_url}
+    return {"material": pr.material, "color": pr.color or ""}
+
+
 def _form_page(request: Request, db, user: User, form: dict, error: str | None = None, status_code: int = 200):
     stock = filament.load_stock(db)
     return render(request, "request_new.html", user=user, form=form, error=error, status_code=status_code,
@@ -151,14 +173,10 @@ async def new_request_submit(
         return fail("Quantity must be between 1 and 100.")
     if not features.get_settings(db).filament_choice:
         material = color = color_other = filament_url = ""  # switched off under Admin → Features
-    chosen_material = filament.canonical_material(material)
-    if material.strip() and not chosen_material:
-        return fail("Choose a filament type from the list.")
-    # "Another colour…" means a colour (and maybe a product link) that isn't in stock.
-    chosen_color = (color_other if color == OTHER_COLOUR else color).strip()[:50] or None
-    filament_url = filament_url.strip() if color == OTHER_COLOUR else ""
-    if filament_url and not filament_url.lower().startswith(("https://", "http://")):
-        return fail("The filament link must start with https:// or http://.")
+    try:
+        chosen_material, chosen_color, chosen_url = _parse_filament(material, color, color_other, filament_url)
+    except ValueError as exc:
+        return fail(str(exc))
     due: date | None = None
     if needed_by:
         try:
@@ -175,7 +193,7 @@ async def new_request_submit(
         quantity=quantity,
         material=chosen_material,
         color=chosen_color,
-        filament_url=filament_url[:2000] or None,
+        filament_url=chosen_url,
         needed_by=due,
         requester_notes=notes.strip()[:5000] or None,
         status=Status.PENDING,
@@ -209,8 +227,30 @@ def request_detail(request: Request, db: DB, user: CurrentUser, request_id: int)
         mw_block = makerworld_account.can_download(makerworld_account.get_settings(db))
     show = features.snapshot(db).show_estimate(user)
     est = estimate.for_request(db, pr) if show and pr.scrape_status != "queued" else None
+    stock = filament.load_stock(db)
     return render(request, "request_detail.html", user=user, pr=pr, mw_block=mw_block, est=est,
-                  filament_status=filament.load_stock(db).status(pr.material, pr.color))
+                  filament_status=stock.status(pr.material, pr.color), stock=stock,
+                  materials=list(filament.MATERIALS), other_colour=OTHER_COLOUR, form=_filament_form(pr, stock))
+
+
+@router.post("/requests/{request_id}/filament", dependencies=[CSRF])
+def change_filament(request: Request, db: DB, user: CurrentUser, request_id: int,
+                    material: Annotated[str, Form()] = "", color: Annotated[str, Form()] = "",
+                    color_other: Annotated[str, Form()] = "", filament_url: Annotated[str, Form()] = ""):
+    """The requester (while the request is awaiting review) or an admin picks the filament."""
+    pr = get_visible_request(db, request_id, user)
+    if not features.get_settings(db).filament_choice:
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not user.is_admin and pr.status_enum != Status.PENDING:
+        raise HTTPException(status_code=400, detail="The filament can't be changed at this stage.")
+    try:
+        pr.material, pr.color, pr.filament_url = _parse_filament(material, color, color_other, filament_url)
+    except ValueError as exc:
+        flash(request, str(exc), "error")
+        return RedirectResponse(f"/requests/{pr.id}#change-filament", status_code=303)
+    db.commit()
+    flash(request, "Filament updated.", "success")
+    return RedirectResponse(f"/requests/{pr.id}", status_code=303)
 
 
 @router.get("/requests/{request_id}/scrape-status")
@@ -229,7 +269,8 @@ async def add_files(
     files: Annotated[list[UploadFile] | None, File()] = None,
 ):
     pr = get_visible_request(db, request_id, user)
-    if not user.is_admin and pr.status_enum not in {Status.PENDING, Status.PLANNED}:
+    # Once the printer has selected a request, only admins change it.
+    if not user.is_admin and pr.status_enum != Status.PENDING:
         raise HTTPException(status_code=400, detail="Files can't be added at this stage.")
     uploads = _real_uploads(files)
     errors = await _store_uploads(db, pr, uploads, user)

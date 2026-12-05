@@ -39,38 +39,7 @@
   <label>Quantity <input type="number" name="quantity" min="1" max="100" value="{{ form.quantity or 1 }}" class="qty"></label>
 
   {% if features.filament_choice %}
-  <fieldset class="filament-pick stack">
-    <legend>Filament</legend>
-    <div class="grid-2">
-      <label>Type
-        <select name="material" id="material">
-          <option value="">Any type</option>
-          {% for m in materials %}
-            <option value="{{ m }}" {{ 'data-in-stock' if stock.status(m, None) == 'available' }} {{ 'selected' if (form.material or '') | lower == m | lower }}>{{ m }}{{ ' (in stock)' if stock.status(m, None) == 'available' }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Colour
-        <select name="color" id="color" data-filter-by="material">
-          <option value="">Any colour</option>
-          {% for m, colours in stock.colours.items() %}
-            <optgroup label="{{ m }} in stock" data-material="{{ m }}">
-              {% for c in colours %}<option value="{{ c }}" {{ 'selected' if form.color == c and (form.material or '') | lower == m | lower }}>{{ c }} (available)</option>{% endfor %}
-            </optgroup>
-          {% endfor %}
-          <option value="{{ other_colour }}" data-other {{ 'selected' if form.color == other_colour }}>Another colour…</option>
-        </select>
-      </label>
-    </div>
-    <div class="stack" data-show-when="color={{ other_colour }}">
-      <label>Which colour? <input name="color_other" value="{{ form.color_other or '' }}" maxlength="50" placeholder="e.g. Galaxy Purple"></label>
-      <label>Link to the filament <span class="muted">(optional)</span>
-        <input type="url" name="filament_url" value="{{ form.filament_url or '' }}" maxlength="2000" placeholder="https://…">
-        <span class="hint">It isn't in stock, so it would need to be ordered. A link helps get the exact one.</span>
-      </label>
-    </div>
-    <p class="hint" id="filament-status" aria-live="polite"></p>
-  </fieldset>
+  {% include "_filament_pick.html" %}
   {% endif %}
 
   <label>Needed by <span class="muted">(optional)</span>

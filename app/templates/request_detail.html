@@ -4,6 +4,7 @@
 {% block content %}
 {% set is_admin = user.is_admin %}
 {% set is_owner = pr.requester_id == user.id %}
+{% set can_change_filament = features.filament_choice and (is_admin or (is_owner and pr.status == 'pending')) %}
 <div class="page-head small">
   <a href="{{ '/admin' if is_admin else '/requests' }}">← Back</a>
   {% if (is_admin or is_owner) and features.messages %}<a class="btn btn-xs btn-secondary" href="/messages/new?request_id={{ pr.id }}">{{ 'Message ' ~ pr.requester.display_name if is_admin and not is_owner else 'Message about this request' }}</a>{% endif %}
@@ -71,6 +72,16 @@
       {% if pr.makerworld.license %}<dt>Licence</dt><dd>{{ pr.makerworld.license }}{% if 'NC' in pr.makerworld.license %} <span class="muted small">(non-commercial)</span>{% endif %}</dd>{% endif %}
       {% if pr.makerworld.profiles %}<dt>Print profiles</dt><dd>{{ pr.makerworld.profiles | length }} on MakerWorld</dd>{% endif %}
     </dl>
+    {% if can_change_filament %}
+      <details class="change-filament" id="change-filament">
+        <summary>{{ 'Change filament' if pr.material or pr.color else 'Choose a filament' }}</summary>
+        <form method="post" action="/requests/{{ pr.id }}/filament" class="stack">
+          {{ csrf() }}
+          {% include "_filament_pick.html" %}
+          <div><button class="btn btn-secondary btn-sm" type="submit">Save filament</button></div>
+        </form>
+      </details>
+    {% endif %}
     {% if pr.requester_notes %}
       <h3>Requester notes</h3>
       <p class="prewrap">{{ pr.requester_notes }}</p>
@@ -100,7 +111,7 @@
     {% else %}
       <p class="muted">No files yet.</p>
     {% endif %}
-    {% if is_admin or pr.status in ('pending', 'planned') %}
+    {% if is_admin or pr.status == 'pending' %}
       <form method="post" action="/requests/{{ pr.id }}/files" enctype="multipart/form-data" class="stack upload-form">
         {{ csrf() }}
         <input type="file" name="files" multiple accept="{{ ACCEPT_FILES }}" required>
@@ -120,8 +131,11 @@
     {% if est.total_cents is not none %}
       <p class="estimate-total">≈ {{ est.money(est.total_cents) }}</p>
       <p class="muted small">{{ est.material }}{% if pr.color %} {{ pr.color }}{% endif %} · {{ est.quantity }} cop{{ 'ies' if est.quantity != 1 else 'y' }} · about {{ '%.0f' | format(est.total_grams) }} g of filament{% if partial %} · only the files that could be read{% endif %}</p>
-    {% elif features.filament_choice or est.material or not est.alternatives %}
-      {# With filament choice switched off there's no type to price, so the by-type list below is the estimate. #}
+    {% elif not est.material and est.alternatives %}
+      {# No type to price, so the by-type list below is the estimate. #}
+      <p class="estimate-total">Depends on the filament</p>
+      <p class="muted small">{% if features.filament_choice %}No filament type has been chosen, so here's roughly what {{ est.quantity }} cop{{ 'ies' if est.quantity != 1 else 'y' }} would cost in each type.{% if can_change_filament %} For a single price, pick one with <strong>{{ 'Change filament' if pr.color else 'Choose a filament' }}</strong> under Details.{% endif %}{% else %}Roughly what {{ est.quantity }} cop{{ 'ies' if est.quantity != 1 else 'y' }} would cost in each filament type.{% endif %}</p>
+    {% else %}
       <p class="estimate-total muted">Cost estimate can't be provided</p>
       <p class="muted small">Because {{ est.reason }}.</p>
     {% endif %}

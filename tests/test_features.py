@@ -126,8 +126,11 @@ def test_without_filament_choice_the_estimate_is_by_type(admin, invite_user):
     _features(admin, filament_choice=False)
     rid = _request(invite_user())
     page = admin.get(f"/requests/{rid}").text
-    assert "By filament type:" in page
+    assert "Depends on the filament" in page and "By filament type:" in page
     assert "Cost estimate can't be provided" not in page
+    assert 'id="change-filament"' not in page  # no picker while filament choice is off
+    r = admin.post_form(f"/requests/{rid}/filament", {"material": "PLA"}, page=f"/requests/{rid}")
+    assert r.status_code == 404
 
 
 # --- Cost estimates --------------------------------------------------------------------
@@ -156,3 +159,73 @@ def test_estimates_off(admin, invite_user):
     assert 'id="estimate"' not in sam.get(f"/requests/{rid}").text
     assert 'id="estimate"' not in admin.get(f"/requests/{rid}").text
     assert "switched off" in admin.get("/admin/filament").text
+
+
+# --- Changing the filament on a request ------------------------------------------------
+
+def _set_filament(client, rid, **fields):
+    data = {"material": "", "color": "", **fields}
+    return client.post_form(f"/requests/{rid}/filament", data, page=f"/requests/{rid}")
+
+
+def _status(admin, rid, status):
+    assert admin.post_form(f"/admin/requests/{rid}/status", {"status": status}, page="/admin").status_code == 303
+
+
+def test_requester_can_choose_the_filament_while_awaiting_review(admin, invite_user):
+    _add_filament(admin, color="Black", spools="1", cost_per_kg="20")
+    sam = invite_user()
+    rid = _request(sam, material="")
+    page = sam.get(f"/requests/{rid}").text
+    assert 'id="change-filament"' in page and "Choose a filament" in page and "Depends on the filament" in page
+
+    assert _set_filament(sam, rid, material="PLA", color="Black").status_code == 303
+    with SessionLocal() as db:
+        pr = db.get(PrintRequest, rid)
+        assert (pr.material, pr.color, pr.filament_url) == ("PLA", "Black", None)
+    page = sam.get(f"/requests/{rid}").text
+    assert "Change filament" in page and "In stock" in page and "≈ $" in page
+
+    # A colour that isn't in stock, with a link; the picker shows it as "Another colour…" next time.
+    _set_filament(sam, rid, material="PETG", color="__other__", color_other="Pink", filament_url="https://example.com/pink")
+    with SessionLocal() as db:
+        pr = db.get(PrintRequest, rid)
+        assert (pr.material, pr.color, pr.filament_url) == ("PETG", "Pink", "https://example.com/pink")
+    page = sam.get(f"/requests/{rid}").text
+    assert 'value="Pink"' in page and 'value="__other__" data-other selected' in page
+
+
+def test_bad_filament_values_are_refused(admin, invite_user):
+    sam = invite_user()
+    rid = _request(sam)
+    _set_filament(sam, rid, material="Unobtainium")
+    _set_filament(sam, rid, material="PLA", color="__other__", color_other="Red", filament_url="javascript:alert(1)")
+    with SessionLocal() as db:
+        assert db.get(PrintRequest, rid).material == "PLA" and db.get(PrintRequest, rid).color is None
+
+
+def test_once_selected_only_admins_change_the_request(admin, invite_user):
+    sam = invite_user()
+    rid = _request(sam)
+    _status(admin, rid, "planned")
+
+    page = sam.get(f"/requests/{rid}").text
+    assert 'id="change-filament"' not in page and f'action="/requests/{rid}/files"' not in page
+    assert _set_filament(sam, rid, material="PETG").status_code == 400
+    r = sam.post_form(f"/requests/{rid}/files", files=[CUBE], page="/account")
+    assert r.status_code == 400
+
+    assert 'id="change-filament"' in admin.get(f"/requests/{rid}").text
+    assert _set_filament(admin, rid, material="PETG").status_code == 303
+    with SessionLocal() as db:
+        assert db.get(PrintRequest, rid).material == "PETG"
+
+
+def test_other_users_cant_change_someone_elses_filament(admin, invite_user):
+    sam = invite_user()
+    kim = invite_user("Kim", "kim@example.com")
+    rid = _request(sam)
+    r = kim.post_form(f"/requests/{rid}/filament", {"material": "PETG"}, page="/account")
+    assert r.status_code == 404
+    with SessionLocal() as db:
+        assert db.get(PrintRequest, rid).material == "PLA"
