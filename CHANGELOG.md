@@ -10,6 +10,12 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-05
+
+### Security
+- Bump uvicorn from 0.54.0 to 0.55.0 in the python-deps group (#1)
+- Bump cryptography from 50.0.2 to 51.0.0 (#2)
+
 ## [0.14.1] - 2026-12-05
 
 ### Changed
