@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_pill, thumb with context %}
+{% block title %}My requests{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>My requests</h1>
+  <a class="btn" href="/requests/new">+ New request</a>
+</div>
+
+{% macro rows(items) %}
+<ul class="req-list">
+  {% for pr in items %}
+  <li>
+    <a class="req-row" href="/requests/{{ pr.id }}">
+      {{ thumb(pr) }}
+      <div class="req-main">
+        <div class="req-title">{{ pr.title }}</div>
+        <div class="muted small">
+          {{ SITE_LABELS.get(pr.source_site, pr.source_site) }} · ×{{ pr.quantity }} · submitted {{ pr.created_at | dt | safe }}
+        </div>
+        {% if pr.status == 'rejected' and pr.admin_note %}
+          <div class="note note-rejected small">{{ pr.admin_note }}</div>
+        {% elif pr.admin_note %}
+          <div class="note small">{{ pr.admin_note }}</div>
+        {% endif %}
+      </div>
+      {{ status_pill(pr) }}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% if not active and not past %}
+  <div class="card empty">
+    <p>You haven't requested anything yet.</p>
+    <p class="muted">Paste a link from Printables or MakerWorld, or upload an STL/3MF file.</p>
+    <a class="btn" href="/requests/new">Request a print</a>
+  </div>
+{% endif %}
+
+{% if active %}
+  <h2>In the queue</h2>
+  {{ rows(active) }}
+{% endif %}
+{% if past %}
+  <h2>History</h2>
+  {{ rows(past) }}
+{% endif %}
+{% endblock %}

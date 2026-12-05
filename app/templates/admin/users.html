@@ -1,0 +1,42 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Users{% endblock %}
+{% block admin_content %}
+<div class="page-head">
+  <h1>Users</h1>
+  <a class="btn" href="/admin/invites">Invite someone</a>
+</div>
+
+{% if reset_url %}
+  <div class="card highlight">
+    {% if mail_note %}<div class="flash flash-warn">{{ mail_note }}</div>{% endif %}
+    <strong>Password reset link for {{ reset_for.display_name }}</strong> (valid 24 hours, shown only once):
+    <div class="copy-row"><input readonly value="{{ reset_url }}" data-select-on-focus><button class="btn btn-sm" type="button" data-copy>Copy</button></div>
+  </div>
+{% endif %}
+
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Requests</th><th>Last sign-in</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr class="{{ 'disabled' if not u.is_active }}">
+        <td>{{ u.display_name }}{% if not u.is_active %} <span class="pill pill-cancelled">disabled</span>{% endif %}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ 'Admin' if u.is_admin else 'Requester' }}</td>
+        <td>{{ counts.get(u.id, 0) }}</td>
+        <td class="small">{{ u.last_login_at | dt | safe if u.last_login_at else '—' }}</td>
+        <td><div class="row">
+          {% if not u.is_admin and u.is_active %}<a class="btn btn-xs btn-secondary" href="/messages/new?to={{ u.id }}">Message</a>{% endif %}
+          <form method="post" action="/admin/users/{{ u.id }}/reset-link" class="inline">{{ csrf() }}<button class="btn btn-xs btn-secondary" title="{{ 'Emails a reset link to ' ~ u.email if can_email else 'Shows a reset link for you to send' }}">{{ 'Email reset link' if can_email else 'Reset link' }}</button></form>
+          {% if u.id != user.id %}
+            <form method="post" action="/admin/users/{{ u.id }}/toggle-admin" class="inline" data-confirm="{{ 'Remove admin rights from' if u.is_admin else 'Make' }} {{ u.display_name }}{{ '' if u.is_admin else ' an admin' }}?">{{ csrf() }}<button class="btn btn-xs btn-secondary">{{ 'Revoke admin' if u.is_admin else 'Make admin' }}</button></form>
+            <form method="post" action="/admin/users/{{ u.id }}/toggle-active" class="inline">{{ csrf() }}<button class="btn btn-xs {{ 'btn-danger-outline' if u.is_active else 'btn-secondary' }}">{{ 'Disable' if u.is_active else 'Enable' }}</button></form>
+          {% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

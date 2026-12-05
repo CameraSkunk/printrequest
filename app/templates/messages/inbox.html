@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Messages</h1>
+  <a class="btn btn-sm" href="/messages/new">New message</a>
+</div>
+<p class="muted">{{ 'Conversations with the people who request prints.' if user.is_admin else 'Conversations with the printer.' }}</p>
+
+{% if rows %}
+<form method="post" action="/messages/bulk" class="card mailbox">
+  {{ csrf() }}
+  <div class="mailbox-tools row">
+    <span class="muted small">With ticked:</span>
+    <button class="btn btn-xs btn-secondary" name="action" value="read" type="submit">Mark read</button>
+    <button class="btn btn-xs btn-secondary" name="action" value="unread" type="submit">Mark unread</button>
+    <button class="btn btn-xs btn-danger-outline" name="action" value="delete" type="submit" data-confirm-button="Delete the ticked conversations? They'll come back if someone replies.">Delete</button>
+  </div>
+  <ul class="conversations">
+    {% for c in rows %}
+      {% set unread = c.unread_for(user.is_admin) %}
+      {% set last = c.messages[-1] if c.messages else none %}
+      <li class="{{ 'unread' if unread }}">
+        <input type="checkbox" name="ids" value="{{ c.id }}" aria-label="Select “{{ c.subject }}”">
+        <a href="/messages/{{ c.id }}" class="conv-link">
+          <span class="conv-top">
+            <span class="conv-who">{% if user.is_admin %}{{ c.user.display_name }}{% else %}Printer{% endif %}</span>
+            <span class="conv-when small muted">{{ c.last_message_at | dt | safe }}</span>
+          </span>
+          <span class="conv-subject">{% if unread %}<span class="dot" aria-label="Unread"></span>{% endif %}{{ c.subject }}{% if c.request %} <span class="muted small">· {{ c.request.title }}</span>{% endif %}</span>
+          {% if last %}<span class="conv-snippet muted small">{{ 'You: ' if last.sender_id == user.id }}{{ last.body | truncate(140) }}</span>{% endif %}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+</form>
+{% if pages > 1 %}
+  <nav class="pager small" aria-label="Message pages">
+    {% if page > 1 %}<a href="?page={{ page - 1 }}">← Newer</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a href="?page={{ page + 1 }}">Older →</a>{% endif %}
+  </nav>
+{% endif %}
+{% else %}
+  <div class="card"><p>No messages yet.</p>
+    <p class="muted small">{{ 'Start one with any user, or from a request page.' if user.is_admin else 'Questions about a print? Send the printer a message, or use “Message about this request” on a request page.' }}</p></div>
+{% endif %}
+{% endblock %}

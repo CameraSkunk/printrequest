@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Create your account{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>You're invited!</h1>
+  <p class="muted">Create an account to start requesting 3D prints.</p>
+  {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+  <form method="post" action="/invite/{{ token }}" class="stack">
+    {{ csrf() }}
+    <label>Your name <input name="display_name" value="{{ display_name or '' }}" required maxlength="100" autocomplete="name"></label>
+    {% if invite_email %}
+      <label>Email <input type="email" value="{{ invite_email }}" readonly autocomplete="email">
+        <span class="hint">Your invite was sent to this address, so your account uses it.</span></label>
+    {% else %}
+      <label>Email <input type="email" name="email" value="{{ email or '' }}" required autocomplete="email"></label>
+    {% endif %}
+    <label>Password <input type="password" name="password" required minlength="10" autocomplete="new-password">
+      <span class="hint">At least 10 characters.</span></label>
+    <label>Confirm password <input type="password" name="password_confirm" required minlength="10" autocomplete="new-password"></label>
+    <button class="btn" type="submit">Create account</button>
+  </form>
+</div>
+{% endblock %}

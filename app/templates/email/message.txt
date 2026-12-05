@@ -1,0 +1,25 @@
+{{ e.heading }}
+{{ "=" * (e.heading | length) }}
+
+{% for p in e.paragraphs %}
+{{ p }}
+
+{% endfor %}
+{% if e.details %}
+{% for k, v in e.details %}
+{{ k }}: {{ v }}
+{% endfor %}
+
+{% endif %}
+{% if e.note %}
+{{ e.note_label }}:
+{{ e.note }}
+
+{% endif %}
+{% if e.url %}
+{{ e.button_text or "Open" }}: {{ e.url }}
+
+{% endif %}
+--
+{{ app_name }}{% if e.footer %} · {{ e.footer }}{% endif %}
+

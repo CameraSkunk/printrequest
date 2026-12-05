@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Reset password{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Choose a new password</h1>
+  <p class="muted">For {{ email }}</p>
+  {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+  <form method="post" action="/reset/{{ token }}" class="stack">
+    {{ csrf() }}
+    <label>New password <input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
+    <label>Confirm password <input type="password" name="password_confirm" required minlength="10" autocomplete="new-password"></label>
+    <button class="btn" type="submit">Set password</button>
+  </form>
+</div>
+{% endblock %}

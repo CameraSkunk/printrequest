@@ -1,0 +1,53 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}MakerWorld{% endblock %}
+{% block admin_content %}
+<div class="admin-narrow">
+<div class="page-head">
+  <h1>MakerWorld</h1>
+  {% if not cfg.connected %}<span class="pill pill-cancelled">Not connected</span>
+  {% elif cfg.rejected_at %}<span class="pill pill-rejected">Sign-in expired</span>
+  {% elif cfg.captcha_until and cfg.captcha_until > now %}<span class="pill pill-pending">Paused (CAPTCHA)</span>
+  {% else %}<span class="pill pill-completed">Connected</span>{% endif %}
+</div>
+
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+{% if token_unreadable %}<div class="flash flash-error">The saved token can't be decrypted (the SECRET_KEY has changed). Paste it again.</div>{% endif %}
+{% if cfg.rejected_at %}<div class="flash flash-error">MakerWorld rejected the saved sign-in on {{ cfg.rejected_at | dt | safe }}. It has probably expired: paste a new token below.</div>{% endif %}
+{% if cfg.captcha_until and cfg.captcha_until > now %}
+  <div class="flash flash-warn">MakerWorld asked for a CAPTCHA. Downloads are paused until {{ cfg.captcha_until | dt | safe }}. Solving the puzzle on makerworld.com (Download 3MF on any model) usually clears it sooner.</div>
+{% elif cfg.last_error %}<div class="flash flash-warn">Last download problem ({{ cfg.last_error_at | dt | safe }}): {{ cfg.last_error }}</div>{% endif %}
+
+<section class="card stack">
+  <h2>What this does</h2>
+  <p>Model details, pictures and print profiles are imported from every MakerWorld link automatically. No account is needed for that.</p>
+  <p>MakerWorld only hands out <strong>files</strong> to signed-in accounts. Connect yours and each MakerWorld request gets a
+    <strong>Download from MakerWorld</strong> button, which fetches the 3MF for the print profile you choose: the same as the Download 3MF button on the site.</p>
+  <ul class="small">
+    <li>Each download counts towards your MakerWorld account's daily download limit.</li>
+    <li>If MakerWorld asks for a CAPTCHA, the app stops and pauses downloads for 2 hours. It never tries to get around it.</li>
+    <li>The token is your Bambu Lab sign-in, which also covers any printers linked to your account. It's stored encrypted, only admins can use it, and it's never shown again. Disconnect deletes it.</li>
+  </ul>
+</section>
+
+<section class="card stack">
+  <h2>{{ 'Replace the token' if cfg.connected else 'Connect your account' }}</h2>
+  <ol class="small">
+    <li>Sign in at <a href="https://makerworld.com" target="_blank" rel="noopener noreferrer">makerworld.com</a> in your browser.</li>
+    <li>Open the developer tools (F12), then <strong>Application</strong> (Chrome/Edge) or <strong>Storage</strong> (Firefox) → <strong>Cookies</strong> → <code>https://makerworld.com</code>.</li>
+    <li>Copy the value of the cookie named <code>token</code> and paste it below. Pasting a whole <code>Cookie:</code> header works too.</li>
+  </ol>
+  <form method="post" action="/admin/makerworld" class="stack" autocomplete="off">
+    {{ csrf() }}
+    <label>Token <textarea name="token" rows="3" required spellcheck="false" placeholder="eyJhbGciOi… or token=…; other=…"></textarea></label>
+    <button class="btn" type="submit">Save and check</button>
+  </form>
+  {% if cfg.connected %}
+    <p class="muted small">Connected {{ cfg.connected_at | dt | safe }}{% if cfg.verified_at %} · last confirmed {{ cfg.verified_at | dt | safe }}{% endif %}{% if cfg.last_download_at %} · last download {{ cfg.last_download_at | dt | safe }}{% endif %}</p>
+    <form method="post" action="/admin/makerworld/disconnect" data-confirm="Disconnect MakerWorld and delete the saved token?">
+      {{ csrf() }}<button class="btn btn-danger-outline btn-sm" type="submit">Disconnect</button>
+    </form>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Account{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+<h1>Your account</h1>
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+<div class="card">
+  <h2>Profile</h2>
+  <p class="muted">{{ user.email }}{% if user.is_admin %} · admin{% endif %}</p>
+  <form method="post" action="/account/profile" class="stack">
+    {{ csrf() }}
+    <label>Display name <input name="display_name" value="{{ user.display_name }}" required maxlength="100"></label>
+    <button class="btn btn-secondary" type="submit">Save</button>
+  </form>
+</div>
+<div class="card">
+  <h2>Email notifications</h2>
+  <form method="post" action="/account/notifications" class="stack">
+    {{ csrf() }}
+    <label class="check"><input type="checkbox" name="email_notifications" value="true" {{ 'checked' if user.email_notifications }}>
+      {{ 'Email me about new and cancelled requests' if user.is_admin else 'Email me when my requests change stage' }}</label>
+    <button class="btn btn-secondary btn-sm" type="submit">Save</button>
+  </form>
+</div>
+{% if user.is_admin %}
+<div class="card" id="message-email">
+  <h2>Message emails</h2>
+  <p class="muted small">How messages from users reach you by email. Every email shows who it's from and what they wrote.</p>
+  <form method="post" action="/account/message-email" class="stack">
+    {{ csrf() }}
+    <fieldset class="radios">
+      <legend class="sr-only">Delivery</legend>
+      {% for value, label in delivery_choices.items() %}
+        <label class="check"><input type="radio" name="message_email" value="{{ value }}" {{ 'checked' if user.message_email == value }}> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <div class="stack" data-show-when-radio="message_email=digest">
+    <div class="grid-2">
+      <label>Digest time <input type="time" name="digest_time" value="{{ user.digest_time }}" required></label>
+      <label>Time zone
+        <select name="digest_tz">
+          {% for tz in timezones %}<option {{ 'selected' if tz == user.digest_tz }}>{{ tz }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <p class="hint">The digest lists every message from users since the last one. If the server was off at digest time, it's sent as soon as it's back. Nothing is sent on days without messages.</p>
+    </div>
+    <button class="btn btn-secondary btn-sm" type="submit">Save</button>
+  </form>
+</div>
+{% endif %}
+<div class="card">
+  <h2>Change password</h2>
+  <form method="post" action="/account/password" class="stack">
+    {{ csrf() }}
+    <label>Current password <input type="password" name="current_password" required autocomplete="current-password"></label>
+    <label>New password <input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
+    <label>Confirm new password <input type="password" name="password_confirm" required minlength="10" autocomplete="new-password"></label>
+    <button class="btn btn-secondary" type="submit">Change password</button>
+  </form>
+</div>
+{% endblock %}

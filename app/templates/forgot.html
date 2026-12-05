@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Forgot password{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Forgot your password?</h1>
+  {% if can_email %}
+    <p class="muted">Enter the email address you sign in with and we'll send you a link to choose a new password.</p>
+    {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+    <form method="post" action="/forgot" class="stack">
+      {{ csrf() }}
+      <label>Email <input type="email" name="email" value="{{ email or '' }}" required autofocus autocomplete="username"></label>
+      <button class="btn" type="submit">Send reset link</button>
+    </form>
+  {% else %}
+    <p>Password reset by email isn't available on this site yet. Ask the admin to send you a reset link.</p>
+  {% endif %}
+  <p class="small"><a href="/login">← Back to sign in</a></p>
+</div>
+{% endblock %}

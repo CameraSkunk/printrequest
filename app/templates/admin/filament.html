@@ -1,0 +1,97 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Filament
+<form method="post" action="/admin/filament/estimates" class="card stack" id="estimates">
+  {{ csrf() }}
+  <h2>Cost estimates</h2>
+  <p class="muted small">Requests show a rough cost: filament weight × cost per kg × quantity. The weight comes from the slicer's own figure when a sliced 3MF has one; otherwise from the model's shape, with solid walls and the inside filled at the infill below. Supports, brims and purge aren't counted. The price is the listed one for the requested type and colour (the highest, if several brands have it), otherwise the average for that type.</p>
+  {% if est_error %}<div class="flash flash-error">{{ est_error }}</div>{% endif %}
+  <div class="estimate-grid">
+    <label>Currency symbol <input name="currency" maxlength="5" value="{{ est_cfg.currency }}"></label>
+    <label>Infill % <input type="number" name="infill_percent" min="0" max="100" value="{{ est_cfg.infill_percent }}"></label>
+    <label>Wall thickness (mm) <input name="wall_mm" inputmode="decimal" maxlength="5" value="{{ est_cfg.wall_mm }}"></label>
+  </div>
+  <div><button class="btn btn-secondary" type="submit">Save</button></div>
+</form>
+{% endblock %}
+
+{% macro fields(f, prefix) %}
+<div class="filament-grid">
+  <label>Brand <input name="brand" required maxlength="100" value="{{ f.brand or '' }}" placeholder="e.g. Bambu Lab"{% if prefix == 'add' %} id="add-brand"{% endif %}></label>
+  <label>Type
+    <select name="material" required>
+      <option value="">Choose…</option>
+      {% for m in materials %}<option{{ ' selected' if (f.material or '') | lower == m | lower }}>{{ m }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Colour <input name="color" maxlength="50" value="{{ f.color or '' }}" placeholder="e.g. Black"></label>
+  <label>Spools <input type="number" name="spools" min="0" max="9999" value="{{ f.spools if f.spools is not none else '' }}"></label>
+  <label>Cost per kg <input name="cost_per_kg" inputmode="decimal" maxlength="12" value="{{ f.cost_per_kg or '' }}" placeholder="24.99"></label>
+</div>
+<p class="hint">Only brand and type are required.</p>
+{% endmacro %}
+
+{% block admin_content %}
+<h1>Filament</h1>
+<p class="muted">What you have on hand. Requesters see in-stock type and colour combinations as <strong>available</strong> when they ask for a print; anything else is marked as needing ordering. A spool count of 0 means out of stock; leave it blank if you don't want to count.</p>
+
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+
+{% if editing %}
+  <form method="post" action="/admin/filament/{{ editing.id }}" class="card stack highlight">
+    {{ csrf() }}
+    <h2>Edit {{ editing.brand }} {{ editing.material }}{% if editing.color %} · {{ editing.color }}{% endif %}</h2>
+    {{ fields(edit_form or editing, 'edit') }}
+    <div class="row"><button class="btn" type="submit">Save</button><a class="btn btn-secondary" href="/admin/filament">Cancel</a></div>
+  </form>
+{% else %}
+  <form method="post" action="/admin/filament" class="card stack">
+    {{ csrf() }}
+    <h2>Add filament</h2>
+    {{ fields(form or {}, 'add') }}
+    <div><button class="btn" type="submit">Add</button></div>
+  </form>
+{% endif %}
+
+<div class="card table-wrap">
+  <table class="table filament-table">
+    <thead><tr><th>Type</th><th>Colour</th><th>Brand</th><th>Spools</th><th>Cost / kg</th><th></th></tr></thead>
+    <tbody>
+    {% for f in rows %}
+      <tr id="f{{ f.id }}" class="{{ 'out-of-stock' if f.spools == 0 }}">
+        <td>{{ f.material }}</td>
+        <td>{{ f.color or '—' }}</td>
+        <td>{{ f.brand }}</td>
+        <td>
+          <div class="spools">
+            <form method="post" action="/admin/filament/{{ f.id }}/spools" class="inline">{{ csrf() }}<input type="hidden" name="change" value="-1"><button class="btn btn-xs btn-secondary" type="submit" aria-label="One spool fewer" {{ 'disabled' if not f.spools }}>−</button></form>
+            <span class="count">{% if f.spools is none %}<span class="muted">—</span>{% elif f.spools == 0 %}<span class="pill pill-cancelled">Out</span>{% else %}{{ f.spools }}{% endif %}</span>
+            <form method="post" action="/admin/filament/{{ f.id }}/spools" class="inline">{{ csrf() }}<input type="hidden" name="change" value="1"><button class="btn btn-xs btn-secondary" type="submit" aria-label="One spool more">+</button></form>
+          </div>
+        </td>
+        <td>{{ f.cost_per_kg or '—' }}</td>
+        <td><div class="row">
+          <a class="btn btn-xs btn-secondary" href="/admin/filament?edit={{ f.id }}">Edit</a>
+          <form method="post" action="/admin/filament/{{ f.id }}/delete" class="inline" data-confirm="Remove {{ f.brand }} {{ f.material }}{{ ' ' ~ f.color if f.color }} from the list?">{{ csrf() }}<button class="btn btn-xs btn-danger-outline" type="submit">Delete</button></form>
+        </div></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No filament yet. Add what you have above.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<form method="post" action="/admin/filament/estimates" class="card stack" id="estimates">
+  {{ csrf() }}
+  <h2>Cost estimates</h2>
+  <p class="muted small">Requests show a rough cost: filament weight × cost per kg × quantity. The weight comes from the slicer's own figure when a sliced 3MF has one; otherwise from the model's shape, with solid walls and the inside filled at the infill below. Supports, brims and purge aren't counted. The price is the listed one for the requested type and colour (the highest, if several brands have it), otherwise the average for that type.</p>
+  {% if est_error %}<div class="flash flash-error">{{ est_error }}</div>{% endif %}
+  <div class="estimate-grid">
+    <label>Currency symbol <input name="currency" maxlength="5" value="{{ est_cfg.currency }}"></label>
+    <label>Infill % <input type="number" name="infill_percent" min="0" max="100" value="{{ est_cfg.infill_percent }}"></label>
+    <label>Wall thickness (mm) <input name="wall_mm" inputmode="decimal" maxlength="5" value="{{ est_cfg.wall_mm }}"></label>
+  </div>
+  <div><button class="btn btn-secondary" type="submit">Save</button></div>
+</form>
+{% endblock %}

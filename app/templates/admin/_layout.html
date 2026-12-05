@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{# Shared layout for the admin settings pages: left sidebar + content. Admin-only (the /admin router requires it). #}
+{% block main_class %}container wide{% endblock %}
+{% block content %}
+{% set path = request.url.path %}
+<div class="admin-layout">
+  <aside class="admin-nav" aria-label="Admin sections">
+    <h2>Admin</h2>
+    <nav>
+      {% for href, label in [("/admin/overview", "Overview"), ("/admin/archive", "Archive"), ("/admin/filament", "Filament"), ("/admin/users", "Users"), ("/admin/invites", "Invites"), ("/admin/email", "Email"), ("/admin/makerworld", "MakerWorld")] %}
+        <a href="{{ href }}" class="{{ 'active' if path.startswith(href) }}" {{ 'aria-current="page"' | safe if path.startswith(href) }}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </aside>
+  <section class="admin-main">
+    {% block admin_content %}{% endblock %}
+  </section>
+</div>
+{% endblock %}

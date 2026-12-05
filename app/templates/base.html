@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+  <link rel="stylesheet" href="/static/style.css?v={{ version }}">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script src="/static/app.js?v={{ version }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><img src="/static/favicon.svg" alt="" width="22" height="22"> {{ app_name }}</a>
+    {% if user %}
+    {% set path = request.url.path %}
+    <nav>
+      {% if user.is_admin %}
+        <a href="/admin" class="{{ 'active' if path == '/admin' }}">Board</a>
+      {% endif %}
+      <a href="/requests" class="{{ 'active' if path == '/requests' }}">My requests</a>
+      <a href="/messages" class="{{ 'active' if path.startswith('/messages') }}">Messages{% if unread_messages %} <span class="badge" title="{{ unread_messages }} unread">{{ unread_messages }}</span><span class="sr-only"> unread</span>{% endif %}</a>
+      <a class="btn btn-sm" href="/requests/new">+ New request</a>
+      {% if user.is_admin %}
+        <a href="/admin/overview" class="{{ 'active' if path.startswith('/admin/') and not path.startswith('/admin/requests') }}">Admin</a>
+      {% endif %}
+      <a href="/account" class="account-link {{ 'active' if path == '/account' }}" title="Your account">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+        {{ user.display_name }}</a>
+      <form method="post" action="/logout" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="linklike" type="submit">Sign out</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+
+  <main class="{% block main_class %}container{% endblock %}">
+    {% for f in flashes %}
+      <div class="flash flash-{{ f.kind }}">{{ f.msg }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">{{ app_name }} v{{ version }}</footer>
+</body>
+</html>

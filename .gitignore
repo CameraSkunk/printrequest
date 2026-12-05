@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.env
+data/
+*.db
+*.db-*
+
+# Private working notes (homelab details)
+CLAUDE.local.md

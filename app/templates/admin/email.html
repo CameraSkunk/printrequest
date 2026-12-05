@@ -1,0 +1,97 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Email{% endblock %}
+{% block admin_content %}
+<div class="admin-narrow">
+<div class="page-head">
+  <h1>Email</h1>
+  <span class="pill {{ 'pill-completed' if cfg.enabled else 'pill-cancelled' }}">{{ 'Notifications on' if cfg.enabled else 'Notifications off' }}</span>
+</div>
+
+{% for e in errors or [] %}<div class="flash flash-error">{{ e }}</div>{% endfor %}
+{% if test_error %}
+  <div class="flash flash-error">Test email to {{ test_to }} failed: {{ test_error }}</div>
+{% elif cfg.last_error and (not cfg.last_sent_at or cfg.last_error_at > cfg.last_sent_at) %}
+  <div class="flash flash-warn">Last email failed ({{ cfg.last_error_at | dt | safe }}): {{ cfg.last_error }}</div>
+{% endif %}
+{% if password_broken %}
+  <div class="flash flash-error">The saved SMTP password can't be decrypted (the SECRET_KEY has changed). Please enter it again.</div>
+{% endif %}
+
+<form method="post" action="/admin/email" class="stack" autocomplete="off">
+  {{ csrf() }}
+
+  <section class="card stack">
+    <h2>Mail server (SMTP)</h2>
+    <p class="muted small">
+      Use your email provider's SMTP details. For Gmail: <code>smtp.gmail.com</code>, port 587, STARTTLS,
+      your Gmail address as the username and an <em>app password</em> (not your normal password).
+    </p>
+    <div class="grid-3">
+      <label class="span-2">SMTP server <input name="smtp_host" value="{{ cfg.smtp_host or '' }}" placeholder="smtp.example.com" maxlength="255"></label>
+      <label>Port <input name="smtp_port" type="number" min="1" max="65535" value="{{ cfg.smtp_port }}"></label>
+    </div>
+    <label>Connection security
+      <select name="smtp_security">
+        <option value="starttls" {{ 'selected' if cfg.smtp_security == 'starttls' }}>STARTTLS (usually port 587)</option>
+        <option value="ssl" {{ 'selected' if cfg.smtp_security == 'ssl' }}>SSL/TLS (usually port 465)</option>
+        <option value="none" {{ 'selected' if cfg.smtp_security == 'none' }}>None (local relay only, unencrypted)</option>
+      </select>
+    </label>
+    <label>Username <input name="smtp_username" value="{{ cfg.smtp_username or '' }}" autocomplete="off" maxlength="255"></label>
+    <label>Password
+      <input type="password" name="smtp_password" autocomplete="new-password" placeholder="{{ '•••••••• (saved, leave blank to keep)' if has_password else '' }}">
+      <span class="hint">Stored encrypted. It is never shown again after saving.</span>
+    </label>
+    {% if has_password %}
+      <label class="check small"><input type="checkbox" name="clear_password" value="true"> Remove the saved password</label>
+    {% endif %}
+  </section>
+
+  <section class="card stack">
+    <h2>Sender</h2>
+    <label>From address <input type="email" name="from_address" value="{{ cfg.from_address or '' }}" placeholder="prints@example.com" maxlength="255">
+      <span class="hint">Most providers require this to be the account you sign in with (or an alias of it).</span></label>
+    <label>From name <input name="from_name" value="{{ cfg.from_name or '' }}" placeholder="{{ app_name }}" maxlength="100"></label>
+    <label>Reply-to <span class="muted">(optional)</span> <input type="email" name="reply_to" value="{{ cfg.reply_to or '' }}" maxlength="255"></label>
+  </section>
+
+  <section class="card stack">
+    <h2>Notifications</h2>
+    <p class="hint">Account emails (invites and password resets) are sent whenever the mail server above is set up, even with notifications off.</p>
+    <label class="check"><input type="checkbox" name="enabled" value="true" {{ 'checked' if cfg.enabled }}> <strong>Send notification emails</strong></label>
+
+    <h3>To admins</h3>
+    <label class="check"><input type="checkbox" name="notify_admin_new" value="true" {{ 'checked' if cfg.notify_admin_new }}> When a new request is submitted</label>
+    <label class="check"><input type="checkbox" name="notify_admin_cancelled" value="true" {{ 'checked' if cfg.notify_admin_cancelled }}> When a requester cancels a request</label>
+    <label>Send admin emails to <span class="muted">(optional, comma-separated)</span>
+      <input name="admin_recipients" value="{{ cfg.admin_recipients or '' }}" placeholder="Leave blank for all admins">
+      {% if default_admins %}<span class="hint">Currently: {{ default_admins | join(', ') }}</span>{% endif %}
+    </label>
+
+    <h3>To requesters</h3>
+    <label class="check"><input type="checkbox" name="notify_requester" value="true" {{ 'checked' if cfg.notify_requester }}> When their request moves to:</label>
+    <div class="check-grid">
+      {% for s in notifiable %}
+        <label class="check"><input type="checkbox" name="notify_statuses" value="{{ s.value }}" {{ 'checked' if s.value in cfg.status_set }}>
+          {{ REQUESTER_LABELS[s] }}{% if s.value == 'pending' %} <span class="muted small">(moved back)</span>{% endif %}</label>
+      {% endfor %}
+    </div>
+    <p class="hint">Notes you add with a status change are included, e.g. the reason for a rejection. Requesters can opt out on their Account page.</p>
+  </section>
+
+  <button class="btn" type="submit">Save email settings</button>
+</form>
+
+<section class="card stack mt">
+  <h2>Send a test email</h2>
+  <p class="muted small">Uses the saved settings (save first). Works even while notifications are off.</p>
+  <form method="post" action="/admin/email/test" class="upload-form">
+    {{ csrf() }}
+    <input type="email" name="to" value="{{ test_to or user.email }}" required>
+    <button class="btn btn-secondary btn-sm" type="submit" {{ 'disabled' if not cfg.is_configured }}>Send test</button>
+  </form>
+  {% if cfg.last_sent_at %}<p class="muted small">Last email sent successfully {{ cfg.last_sent_at | dt | safe }}.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

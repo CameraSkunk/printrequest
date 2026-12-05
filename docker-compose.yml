@@ -1,0 +1,28 @@
+services:
+  printrequest:
+    # Pull the released image from GitHub Container Registry.
+    #   PRINTREQUEST_TAG=latest -> always newest release
+    #   PRINTREQUEST_TAG=0.1    -> only security updates for 0.1.x (recommended)
+    #   PRINTREQUEST_TAG=0      -> minor + security updates within major 0
+    image: ghcr.io/cameraskunk/printrequest:${PRINTREQUEST_TAG:-latest}
+    # To build from source on the server instead, comment out `image:` above and uncomment:
+    # build: .
+    container_name: printrequest
+    restart: unless-stopped
+    env_file: .env
+    # Runs as this UID:GID. It must own DATA_PATH on the host (see README).
+    user: "${PUID:-10001}:${PGID:-10001}"
+    volumes:
+      # Bind mount a host directory; no Docker-managed volume is created.
+      - ${DATA_PATH:-./data}:/data
+    ports:
+      # Caddy reverse proxies to this host port.
+      # Set BIND_ADDRESS=127.0.0.1 if Caddy runs on the same host (not in a bridge-network container).
+      - "${BIND_ADDRESS:-0.0.0.0}:${HOST_PORT:-8000}:8000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g   # upload spooling
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

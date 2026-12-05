@@ -1,0 +1,52 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Archive{% endblock %}
+{% block admin_content %}
+<div class="page-head">
+  <h1>Archive</h1>
+  <span class="muted small">{{ total }} job{{ 's' if total != 1 }}{% if q %} matching “{{ q }}”{% endif %}</span>
+</div>
+
+<form method="get" action="/admin/archive" class="archive-search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search title or person" aria-label="Search the archive">
+  <button class="btn btn-secondary btn-sm" type="submit">Search</button>
+  {% if q %}<a class="btn btn-secondary btn-sm" href="/admin/archive">Clear</a>{% endif %}
+</form>
+
+{% if rows %}
+  <div class="card table-wrap">
+    <table class="table archive-table">
+      <thead><tr><th></th><th>Title</th><th>Requested by</th><th>Finished</th><th>Archived</th><th></th></tr></thead>
+      <tbody>
+        {% for pr in rows %}
+          <tr>
+            <td class="mark mark-{{ pr.status }}" title="{{ pr.admin_label }}" aria-label="{{ pr.admin_label }}">{{ '✓' if pr.status == 'completed' else '✕' }}</td>
+            <td class="title-cell"><a href="/requests/{{ pr.id }}" title="{{ pr.title }}">{{ pr.title }}</a></td>
+            <td>{{ pr.requester.display_name }}</td>
+            <td class="small">{{ pr.status_changed_at | dshort }}</td>
+            <td class="small muted">{{ pr.archived_at | dshort }}</td>
+            <td>
+              <form method="post" action="/admin/requests/{{ pr.id }}/unarchive" class="inline">
+                {{ csrf() }}<input type="hidden" name="return_to" value="{{ return_to }}">
+                <button class="btn btn-xs btn-secondary" type="submit" title="Move back to the board">Unarchive</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+    <nav class="pager small" aria-label="Archive pages">
+      <span>{% if page > 1 %}<a href="?q={{ q | urlencode }}&page={{ page - 1 }}">← Newer</a>{% endif %}</span>
+      <span class="muted">Page {{ page }} of {{ pages }}</span>
+      <span>{% if page < pages %}<a href="?q={{ q | urlencode }}&page={{ page + 1 }}">Older →</a>{% endif %}</span>
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="card empty">
+    {% if q %}<p>No archived jobs match “{{ q }}”.</p>
+    {% else %}<p>Nothing archived yet.</p><p class="muted small">Use <strong>Archive</strong> on completed or rejected cards on the board to move them here.</p>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}

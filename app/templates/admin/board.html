@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill, thumb with context %}
+{% block title %}Board{% endblock %}
+{% block main_class %}container wide{% endblock %}
+
+{% block content %}
+{% macro move(pr, to, label, cls="btn-secondary") %}
+<form method="post" action="/admin/requests/{{ pr.id }}/status" class="inline">
+  {{ csrf() }}
+  <input type="hidden" name="status" value="{{ to }}">
+  <input type="hidden" name="return_to" value="{{ return_to }}">
+  <button class="btn btn-xs {{ cls }}" type="submit">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro reject(pr) %}
+<details class="reject">
+  <summary class="btn btn-xs btn-danger-outline">Reject…</summary>
+  <form method="post" action="/admin/requests/{{ pr.id }}/status" class="stack">
+    {{ csrf() }}
+    <input type="hidden" name="status" value="rejected">
+    <input type="hidden" name="return_to" value="{{ return_to }}">
+    <textarea name="note" rows="2" maxlength="5000" placeholder="Reason (shown to the requester, optional)"></textarea>
+    <button class="btn btn-xs btn-danger" type="submit">Reject request</button>
+  </form>
+</details>
+{% endmacro %}
+
+{% macro actions(pr) %}
+<div class="card-actions">
+  {% if pr.status == 'pending' %}
+    {{ move(pr, 'planned', 'Plan', 'btn') }}{{ reject(pr) }}
+  {% elif pr.status == 'planned' %}
+    {{ move(pr, 'printing', 'Start printing', 'btn') }}{{ move(pr, 'pending', '← Pending') }}{{ reject(pr) }}
+  {% elif pr.status == 'printing' %}
+    {{ move(pr, 'completed', 'Complete', 'btn') }}{{ move(pr, 'planned', '← Planned') }}
+  {% else %}
+    {{ move(pr, 'pending', 'Reopen') }}
+    {% if pr.status in ('completed', 'rejected') %}{{ archive_btn(pr) }}{% endif %}
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro archive_btn(pr) %}
+<form method="post" action="/admin/requests/{{ pr.id }}/archive" class="inline"{% if pr.photos %} data-confirm="Archiving removes the {{ pr.photos | length }} finished photo(s). Continue?"{% endif %}>
+  {{ csrf() }}<input type="hidden" name="return_to" value="{{ return_to }}">
+  <button class="btn btn-xs btn-secondary" type="submit" title="Move to Admin → Archive">Archive</button>
+</form>
+{% endmacro %}
+
+<div class="page-head">
+  <h1>Requests</h1>
+  <form method="get" action="/admin" class="filters">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search title or person">
+    <input type="hidden" name="view" value="{{ view }}">
+    {% if view == 'list' %}<label class="check small"><input type="checkbox" name="show" value="all" {{ 'checked' if show == 'all' }}> include archived</label>{% endif %}
+    <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
+    <span class="seg">
+      <a class="{{ 'on' if view != 'list' }}" href="?view=board&q={{ q | urlencode }}&show={{ show }}">Board</a>
+      <a class="{{ 'on' if view == 'list' }}" href="?view=list&q={{ q | urlencode }}&show={{ show }}">List</a>
+    </span>
+  </form>
+</div>
+
+{% if view == 'list' %}
+  <div class="card table-wrap">
+    <table class="table">
+      <thead><tr><th></th><th>Title</th><th>Requester</th><th>Qty</th><th>Needed by</th><th>Submitted</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for pr in rows | reverse %}
+          <tr>
+            <td>{{ thumb(pr, "thumb-sm") }}</td>
+            <td><a href="/requests/{{ pr.id }}">{{ pr.title }}</a><div class="muted small">{{ SITE_LABELS.get(pr.source_site) }} · {{ pr.files | length }} file(s)</div></td>
+            <td>{{ pr.requester.display_name }}</td>
+            <td>{{ pr.quantity }}</td>
+            <td>{{ pr.needed_by | d }}</td>
+            <td class="small">{{ pr.created_at | dt | safe }}</td>
+            <td>{{ status_pill(pr, admin=true) }}{% if pr.archived_at %} <span class="pill pill-cancelled">Archived</span>{% endif %}</td>
+            <td>{{ actions(pr) }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="muted">No requests.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="board">
+    {% for s in BOARD_COLUMNS %}
+      <section class="column col-{{ s.value }}">
+        <h2>{{ ADMIN_LABELS[s] }} <span class="count">{{ columns[s] | length }}</span></h2>
+        {% if s.value == 'completed' and columns[s] %}
+          <form method="post" action="/admin/archive-completed" class="col-tool" data-confirm="Archive all {{ columns[s] | length }} completed request(s)? Their finished photos are removed.">
+            {{ csrf() }}<input type="hidden" name="return_to" value="{{ return_to }}">
+            <button class="linklike small" type="submit">Archive all</button>
+          </form>
+        {% endif %}
+        {% for pr in columns[s] %}
+          <article class="bcard">
+            <a href="/requests/{{ pr.id }}" class="bcard-link">
+              {{ thumb(pr, "thumb") }}
+              <div>
+                <div class="req-title">{{ pr.title }}</div>
+                <div class="muted small">{{ pr.requester.display_name }} · ×{{ pr.quantity }}{% if pr.material %} · {{ pr.material }}{% if pr.color %} {{ pr.color }}{% endif %}{% endif %}</div>
+                {% if pr.status in ('pending', 'planned') and stock.status(pr.material, pr.color) == 'order' %}<div><span class="pill pill-pending">Order filament</span></div>{% endif %}
+                <div class="muted small">{{ pr.files | length }} file(s){% if pr.needed_by %} · by {{ pr.needed_by | d }}{% endif %}</div>
+                {% if pr.scrape_status == 'queued' %}<div class="small">Importing…</div>{% endif %}
+              </div>
+            </a>
+            {{ actions(pr) }}
+          </article>
+        {% else %}
+          <p class="muted small empty-col">Nothing here.</p>
+        {% endfor %}
+      </section>
+    {% endfor %}
+
+  </div>
+  <p class="muted small">
+    {% if archive_total %}<a href="/admin/archive">{{ archive_total }} archived job{{ 's' if archive_total != 1 }}</a> in Admin → Archive.{% endif %}
+    {% if counts.get('cancelled') %}{{ counts.get('cancelled') }} cancelled request(s) aren't shown on the board; use List view to see them.{% endif %}
+  </p>
+{% endif %}
+{% endblock %}

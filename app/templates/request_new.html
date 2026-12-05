@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}New request{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+<h1>Request a print</h1>
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+<form method="post" action="/requests/new" enctype="multipart/form-data" class="card stack">
+  {{ csrf() }}
+  {% if user.is_admin and requester_choices %}
+    <div class="on-behalf stack">
+      <label>Request for
+        <select name="requester_id" id="requester_id">
+          <option value="">Myself ({{ user.display_name }})</option>
+          {% for u in requester_choices %}
+            <option value="{{ u.id }}" {{ 'selected' if form.requester_id == u.id|string }}>{{ u.display_name }} ({{ u.email }})</option>
+          {% endfor %}
+        </select>
+        <span class="hint">Pick someone to add it to their requests, as if they'd submitted it.</span>
+      </label>
+      <label class="check" data-show-if="requester_id"><input type="checkbox" name="notify_requester" value="true" {{ 'checked' if form.get('notify_requester', True) }}>
+        Email them that it was added</label>
+    </div>
+  {% endif %}
+  <label>Link to the model
+    <input type="url" name="source_url" value="{{ form.source_url or '' }}" placeholder="https://www.printables.com/model/…  or  https://makerworld.com/…" autofocus>
+    <span class="hint">Printables and MakerWorld links import the name, picture and details automatically. Printables also brings the files; for MakerWorld, upload the 3MF if you have it.</span>
+  </label>
+
+  <label>…and/or upload model files
+    <input type="file" name="files" multiple accept="{{ ACCEPT_FILES }}">
+    <span class="hint">{{ ACCEPT_FILES | replace(',', ', ') }} · up to {{ MAX_UPLOAD_MB }} MB each</span>
+  </label>
+
+  <label>Title <span class="muted">(optional, filled in from the link)</span>
+    <input name="title" value="{{ form.title or '' }}" maxlength="300">
+  </label>
+
+  <label>Quantity <input type="number" name="quantity" min="1" max="100" value="{{ form.quantity or 1 }}" class="qty"></label>
+
+  <fieldset class="filament-pick stack">
+    <legend>Filament</legend>
+    <div class="grid-2">
+      <label>Type
+        <select name="material" id="material">
+          <option value="">Any type</option>
+          {% for m in materials %}
+            <option value="{{ m }}" {{ 'data-in-stock' if stock.status(m, None) == 'available' }} {{ 'selected' if (form.material or '') | lower == m | lower }}>{{ m }}{{ ' (in stock)' if stock.status(m, None) == 'available' }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Colour
+        <select name="color" id="color" data-filter-by="material">
+          <option value="">Any colour</option>
+          {% for m, colours in stock.colours.items() %}
+            <optgroup label="{{ m }} in stock" data-material="{{ m }}">
+              {% for c in colours %}<option value="{{ c }}" {{ 'selected' if form.color == c and (form.material or '') | lower == m | lower }}>{{ c }} (available)</option>{% endfor %}
+            </optgroup>
+          {% endfor %}
+          <option value="{{ other_colour }}" data-other {{ 'selected' if form.color == other_colour }}>Another colour…</option>
+        </select>
+      </label>
+    </div>
+    <div class="stack" data-show-when="color={{ other_colour }}">
+      <label>Which colour? <input name="color_other" value="{{ form.color_other or '' }}" maxlength="50" placeholder="e.g. Galaxy Purple"></label>
+      <label>Link to the filament <span class="muted">(optional)</span>
+        <input type="url" name="filament_url" value="{{ form.filament_url or '' }}" maxlength="2000" placeholder="https://…">
+        <span class="hint">It isn't in stock, so it would need to be ordered. A link helps get the exact one.</span>
+      </label>
+    </div>
+    <p class="hint" id="filament-status" aria-live="polite"></p>
+  </fieldset>
+
+  <label>Needed by <span class="muted">(optional)</span>
+    <input type="date" name="needed_by" value="{{ form.needed_by or '' }}">
+  </label>
+
+  <label>Notes for the printer <span class="muted">(optional)</span>
+    <textarea name="notes" rows="4" maxlength="5000" placeholder="Size, which parts you need, what it's for…">{{ form.notes or '' }}</textarea>
+  </label>
+
+  <button class="btn" type="submit">Submit request</button>
+</form>
+{% endblock %}

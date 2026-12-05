@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}{{ conv.subject }}{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+<p class="small"><a href="/messages">← Messages</a></p>
+<div class="conv-head">
+  <h1>{{ conv.subject }}</h1>
+  <p class="muted small">
+    {% if user.is_admin %}With {{ conv.user.display_name }} ({{ conv.user.email }}){% else %}With the printer{% endif %}
+    {% if conv.request %} · about <a href="/requests/{{ conv.request.id }}">{{ conv.request.title }}</a>{% endif %}
+  </p>
+  <div class="row">
+    <form method="post" action="/messages/{{ conv.id }}/unread" class="inline">{{ csrf() }}<button class="btn btn-xs btn-secondary" type="submit">Mark unread</button></form>
+    <form method="post" action="/messages/{{ conv.id }}/delete" class="inline" data-confirm="Delete this conversation? It comes back if someone replies.">{{ csrf() }}<button class="btn btn-xs btn-danger-outline" type="submit">Delete</button></form>
+  </div>
+</div>
+
+<ol class="thread">
+  {% for m in conv.messages %}
+    {% set mine = (m.from_admin and user.is_admin) or (not m.from_admin and not user.is_admin) %}
+    <li class="msg {{ 'mine' if mine else 'theirs' }}" {% if loop.last %}id="latest"{% endif %}>
+      <div class="msg-meta small">
+        <strong>{% if mine %}You{% elif m.from_admin %}Printer{% if m.sender %} ({{ m.sender.display_name }}){% endif %}{% else %}{{ m.sender.display_name if m.sender else 'User' }}{% endif %}</strong>
+        <span class="muted">{{ m.created_at | dt | safe }}</span>
+      </div>
+      <div class="msg-body prewrap">{{ m.body }}</div>
+    </li>
+  {% endfor %}
+</ol>
+
+{% if conv.user.is_active %}
+<form method="post" action="/messages/{{ conv.id }}/reply" class="card stack">
+  {{ csrf() }}
+  <label>Reply <textarea name="body" rows="4" required maxlength="5000"></textarea></label>
+  <div><button class="btn" type="submit">Send reply</button></div>
+</form>
+{% else %}
+  <p class="muted">This account is disabled, so replies can't be sent.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "admin/_layout.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}Invites{% endblock %}
+{% block admin_content %}
+<h1>Invites</h1>
+
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+{% if new_url %}
+  <div class="card highlight">
+    {% if mail_note %}<div class="flash flash-warn">{{ mail_note }}</div>{% endif %}
+    <strong>Invite link created{% if new_note %} for {{ new_note }}{% endif %}.</strong>
+    Send this to them. It works once, and is shown only now:
+    <div class="copy-row"><input readonly value="{{ new_url }}" data-select-on-focus><button class="btn btn-sm" type="button" data-copy>Copy</button></div>
+  </div>
+{% endif %}
+
+<form method="post" action="/admin/invites" class="card invite-form">
+  {{ csrf() }}
+  <div class="invite-grid">
+    <label for="inv-email" class="f-label">Their email</label>
+    <label for="inv-note" class="f-label">Label <span class="muted">(optional)</span></label>
+    <label for="inv-days" class="f-label">Expires (days)</label>
+    <span class="f-label" aria-hidden="true"></span>
+
+    <input id="inv-email" type="email" name="email" value="{{ (form or {}).email or '' }}" placeholder="sam@example.com" maxlength="255" class="f-email">
+    <input id="inv-note" name="note" maxlength="200" value="{{ (form or {}).note or '' }}" placeholder="e.g. Sam from work" class="f-note">
+    <input id="inv-days" type="number" name="days" min="1" max="90" value="{{ (form or {}).days or invite_days }}" class="f-days">
+    <button class="btn f-btn" type="submit">{{ 'Send invite' if can_email else 'Create invite link' }}</button>
+  </div>
+  <p class="hint invite-hint">{% if can_email %}We'll email the invite, and their account will use this address. The label is just for you.{% else %}Email isn't set up (Admin → Email), so you'll get a link to send yourself.{% endif %}</p>
+</form>
+
+<div class="card table-wrap">
+  <table class="table">
+    <thead><tr><th>For</th><th>Email</th><th>Created</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for inv in invites %}
+      <tr>
+        <td>{{ inv.note or '—' }}</td>
+        <td>{{ inv.email or '—' }}</td>
+        <td class="small">{{ inv.created_at | dt | safe }}</td>
+        <td>
+          {% if inv.used_at %}
+            <span class="pill pill-completed">Used</span>
+            <div class="muted small">{% if inv.user %}by {{ inv.user.display_name }} · {% endif %}{{ inv.used_at | dt | safe }}</div>
+          {% elif inv.revoked_at %}
+            <span class="pill pill-cancelled">Revoked</span>
+            <div class="muted small">{{ inv.revoked_at | dt | safe }}</div>
+          {% elif inv.expires_at < now %}
+            <span class="pill pill-cancelled">Expired</span>
+            <div class="muted small">{{ inv.expires_at | dt | safe }}</div>
+          {% else %}
+            <span class="pill pill-planned">Open</span>
+            <div class="muted small">expires {{ inv.expires_at | dt | safe }}</div>
+          {% endif %}
+        </td>
+        <td><div class="row">
+          {% if inv.is_usable %}
+            {% if inv.email and can_email %}
+              <form method="post" action="/admin/invites/{{ inv.id }}/resend" class="inline" data-confirm="Send {{ inv.email }} a new invite link? The old link will stop working.">{{ csrf() }}<button class="btn btn-xs btn-secondary">Resend</button></form>
+            {% endif %}
+            <form method="post" action="/admin/invites/{{ inv.id }}/revoke" class="inline">{{ csrf() }}<button class="btn btn-xs btn-danger-outline">Revoke</button></form>
+          {% else %}
+            <form method="post" action="/admin/invites/{{ inv.id }}/delete" class="inline" data-confirm="Delete this invite record? {{ 'The account it created is not affected.' if inv.used_at else 'This only removes it from the list.' }}">{{ csrf() }}<button class="btn btn-xs btn-secondary" title="Remove from this list">Delete</button></form>
+          {% endif %}
+        </div></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No invites.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill, thumb with context %}
+{% block title %}{{ pr.title }}{% endblock %}
+{% block content %}
+{% set is_admin = user.is_admin %}
+{% set is_owner = pr.requester_id == user.id %}
+<div class="page-head small">
+  <a href="{{ '/admin' if is_admin else '/requests' }}">← Back</a>
+  {% if is_admin or is_owner %}<a class="btn btn-xs btn-secondary" href="/messages/new?request_id={{ pr.id }}">{{ 'Message ' ~ pr.requester.display_name if is_admin and not is_owner else 'Message about this request' }}</a>{% endif %}
+</div>
+
+<div class="detail-head">
+  {{ thumb(pr, "thumb-lg") }}
+  <div class="detail-title">
+    <h1>{{ pr.title }}</h1>
+    <div class="muted">
+      {% if pr.source_url %}
+        <a href="{{ pr.source_url }}" target="_blank" rel="noopener noreferrer">View on {{ SITE_LABELS.get(pr.source_site, 'source site') }} ↗</a>
+      {% else %}Uploaded files{% endif %}
+      {% if pr.author %} · by {{ pr.author }}{% endif %}
+    </div>
+    <div class="detail-status">{{ status_pill(pr, admin=is_admin) }}
+      {% if is_admin and pr.archived_at %}<span class="pill pill-cancelled">Archived {{ pr.archived_at | d }}</span>{% endif %}
+      {% if is_admin %}<span class="muted small">Requester sees: “{{ pr.requester_label }}”</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if pr.scrape_status == 'queued' %}
+  <div class="flash flash-info" data-scrape-poll="/requests/{{ pr.id }}/scrape-status">
+    <span class="spinner" aria-hidden="true"></span> Importing details and files from {{ SITE_LABELS.get(pr.source_site) }}…
+  </div>
+{% elif pr.scrape_status in ('partial', 'failed') and pr.scrape_message %}
+  <div class="flash flash-warn">{{ pr.scrape_message }}</div>
+{% endif %}
+
+{# ---- Progress tracker (what the requester sees) ---- #}
+{% if pr.status in ('rejected', 'cancelled') %}
+  <div class="banner banner-{{ pr.status }}">
+    <strong>{{ 'This request was rejected.' if pr.status == 'rejected' else 'This request was cancelled.' }}</strong>
+    {% if pr.admin_note %}<p class="prewrap">{{ pr.admin_note }}</p>{% endif %}
+  </div>
+{% else %}
+  {% set steps = [('pending', 'Submitted'), ('planned', 'Selected'), ('printing', 'In progress'), ('completed', 'Completed')] %}
+  {% set order = {'pending': 0, 'planned': 1, 'printing': 2, 'completed': 3} %}
+  <ol class="tracker">
+    {% for key, label in steps %}
+      <li class="{{ 'done' if order[pr.status] > loop.index0 or pr.status == 'completed' else ('current' if order[pr.status] == loop.index0 else '') }}">{{ label }}</li>
+    {% endfor %}
+  </ol>
+  {% if pr.admin_note %}
+    <div class="note"><strong>Note from the printer:</strong> <span class="prewrap">{{ pr.admin_note }}</span></div>
+  {% endif %}
+{% endif %}
+
+<div class="detail-grid">
+  <section class="card">
+    <h2>Details</h2>
+    <dl class="kv">
+      {% if is_admin %}<dt>Requested by</dt><dd>{{ pr.requester.display_name }} <span class="muted">({{ pr.requester.email }})</span></dd>{% endif %}
+      <dt>Quantity</dt><dd>{{ pr.quantity }}</dd>
+      <dt>Material</dt><dd>{{ pr.material or 'Any' }}</dd>
+      <dt>Colour</dt><dd>{{ pr.color or 'Any' }}
+        {% if filament_status == 'available' %}<span class="pill pill-completed">In stock</span>
+        {% elif filament_status == 'order' %}<span class="pill pill-pending">Needs ordering</span>{% endif %}</dd>
+      {% if pr.filament_url %}<dt>Filament link</dt><dd><a href="{{ pr.filament_url }}" target="_blank" rel="noopener noreferrer nofollow" class="break">{{ pr.filament_url | truncate(70) }}</a></dd>{% endif %}
+      {% if pr.needed_by %}<dt>Needed by</dt><dd>{{ pr.needed_by | d }}</dd>{% endif %}
+      <dt>Submitted</dt><dd>{{ pr.created_at | dt | safe }}</dd>
+      {% if pr.makerworld.license %}<dt>Licence</dt><dd>{{ pr.makerworld.license }}{% if 'NC' in pr.makerworld.license %} <span class="muted small">(non-commercial)</span>{% endif %}</dd>{% endif %}
+      {% if pr.makerworld.profiles %}<dt>Print profiles</dt><dd>{{ pr.makerworld.profiles | length }} on MakerWorld</dd>{% endif %}
+    </dl>
+    {% if pr.requester_notes %}
+      <h3>Requester notes</h3>
+      <p class="prewrap">{{ pr.requester_notes }}</p>
+    {% endif %}
+    {% if pr.summary %}
+      <h3>About this model</h3>
+      <p class="prewrap muted">{{ pr.summary }}</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Files</h2>
+    {% if pr.files %}
+      <ul class="files">
+        {% for f in pr.files %}
+          <li>
+            <a href="/files/{{ f.id }}">{{ f.original_name }}</a>
+            <span class="muted small">{{ f.size_bytes | filesize }} · {{ 'imported' if f.origin == 'scraped' else 'uploaded' }}</span>
+            {% if is_admin or (is_owner and pr.status == 'pending' and f.uploaded_by_id == user.id) %}
+              <form method="post" action="/requests/{{ pr.id }}/files/{{ f.id }}/delete" class="inline" data-confirm="Remove {{ f.original_name }}?">
+                {{ csrf() }}<button class="linklike danger small" type="submit">remove</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No files yet.</p>
+    {% endif %}
+    {% if is_admin or pr.status in ('pending', 'planned') %}
+      <form method="post" action="/requests/{{ pr.id }}/files" enctype="multipart/form-data" class="stack upload-form">
+        {{ csrf() }}
+        <input type="file" name="files" multiple accept="{{ ACCEPT_FILES }}" required>
+        <button class="btn btn-secondary btn-sm" type="submit">Upload</button>
+      </form>
+    {% endif %}
+  </section>
+</div>
+
+{% if pr.files or pr.scrape_status == 'queued' or pr.makerworld.profiles %}
+<section class="card" id="estimate">
+  <h2>Cost estimate</h2>
+  {% if est is none %}
+    <p class="muted">Available once the import finishes.</p>
+  {% else %}
+    {% set partial = est.lines | selectattr('grams', 'none') | list %}
+    {% if est.total_cents is not none %}
+      <p class="estimate-total">≈ {{ est.money(est.total_cents) }}</p>
+      <p class="muted small">{{ est.material }}{% if pr.color %} {{ pr.color }}{% endif %} · {{ est.quantity }} cop{{ 'ies' if est.quantity != 1 else 'y' }} · about {{ '%.0f' | format(est.total_grams) }} g of filament{% if partial %} · only the files that could be read{% endif %}</p>
+    {% else %}
+      <p class="estimate-total muted">Cost estimate can't be provided</p>
+      <p class="muted small">Because {{ est.reason }}.</p>
+    {% endif %}
+    {% if est.from_profile %}<p class="muted small">Weight from the MakerWorld print profile “{{ est.from_profile }}”, as sliced by the model's creator.</p>{% endif %}
+    {% if est.print_time %}<p class="muted small">Print time on MakerWorld: about {{ est.print_time }} per copy.</p>{% endif %}
+    {% if est.lines and (est.lines | length > 1 or partial) and est.material %}
+      <div class="table-wrap">
+        <table class="table estimate-table">
+          <thead><tr><th>File</th><th class="num">Filament per copy</th><th class="num">Cost</th></tr></thead>
+          <tbody>
+            {% for line in est.lines %}
+              <tr>
+                <td class="break">{{ line.name }}</td>
+                <td class="num">{% if line.grams is not none %}{{ '%.0f' | format(line.grams) }} g{% if line.from_slicer %} <span class="muted small">(slicer)</span>{% endif %}{% else %}—{% endif %}</td>
+                <td class="num">{% if line.cents is not none %}{{ est.money(line.cents) }}{% elif line.grams is none %}<span class="muted small">Cost estimate can't be provided</span>{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+    {% if est.alternatives %}
+      <p class="small mt-sm">{{ 'In other filament types:' if est.material else 'By filament type:' }}</p>
+      <ul class="estimate-alts small">
+        {% for mat, cents in est.alternatives %}<li>{{ mat }} <strong>{{ est.money(cents) }}</strong></li>{% endfor %}
+      </ul>
+    {% endif %}
+    <p class="hint">A rough guide, not a quote{% if est.uses_shape %}: assumes {{ est.infill_percent }}% infill and {{ est.wall_mm | round(2) }} mm walls, and doesn't count supports or waste{% else %}, from the slicer's figures{% endif %}.{% if est.lines | length > 1 %} All files are added together.{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if is_admin or pr.photos %}
+<section class="card" id="photos">
+  <h2>{{ 'Finished photos' if is_admin else 'Photos of your finished print' }}</h2>
+  {% if pr.photos %}
+    <ul class="photo-grid">
+      {% for p in pr.photos %}
+        <li>
+          <a href="/photos/{{ p.id }}" target="_blank" rel="noopener"><img src="/photos/{{ p.id }}" alt="Photo {{ loop.index }} of {{ pr.title }}" loading="lazy"></a>
+          {% if is_admin %}
+            <form method="post" action="/admin/requests/{{ pr.id }}/photos/{{ p.id }}/delete" class="inline" data-confirm="Remove this photo?">
+              {{ csrf() }}<button class="linklike danger small" type="submit">remove</button>
+              <span class="muted small">{{ p.size_bytes | filesize }}</span>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif is_admin %}
+    <p class="muted">No photos yet.</p>
+  {% endif %}
+  {% if is_admin %}
+    {% if pr.archived_at %}
+      <p class="hint">Archived requests don't keep photos.</p>
+    {% else %}
+      {% if pr.photos | length < MAX_PHOTOS %}
+        <form method="post" action="/admin/requests/{{ pr.id }}/photos" enctype="multipart/form-data" class="stack upload-form">
+          {{ csrf() }}
+          <input type="file" name="files" multiple accept="{{ ACCEPT_PHOTOS }}" required aria-label="Photos">
+          <button class="btn btn-secondary btn-sm" type="submit">Add photos</button>
+        </form>
+      {% endif %}
+      <p class="hint">
+        {% if pr.status == 'completed' %}Already marked Completed: use the button to email the photos.
+        {% else %}Attached to the email the requester gets when you mark this Completed.{% endif %}
+        Up to {{ MAX_PHOTOS }} photos (JPEG, PNG or WebP, {{ MAX_PHOTO_MB }} MB each). Location data is removed.
+        They're deleted when the request is archived or deleted.
+      </p>
+      {% if pr.status == 'completed' and pr.photos %}
+        <form method="post" action="/admin/requests/{{ pr.id }}/photos/send" class="inline">
+          {{ csrf() }}<button class="btn btn-secondary btn-sm" type="submit">Email photos to requester</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{% if is_admin %}
+<section class="card admin-panel">
+  <h2>Admin</h2>
+  <form method="post" action="/admin/requests/{{ pr.id }}/status" class="stack">
+    {{ csrf() }}
+    <input type="hidden" name="return_to" value="/requests/{{ pr.id }}">
+    <label>Move to
+      <select name="status">
+        {% for s in Status %}
+          <option value="{{ s.value }}" {{ 'selected' if pr.status == s.value }}>{{ ADMIN_LABELS[s] }} — requester sees “{{ REQUESTER_LABELS[s] }}”</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Note to the requester <span class="muted">(optional; e.g. why it was rejected)</span>
+      <textarea name="note" rows="3" maxlength="5000"></textarea>
+    </label>
+    <button class="btn" type="submit">Update status</button>
+  </form>
+
+  <details class="mt">
+    <summary>Edit the current note shown to the requester</summary>
+    <form method="post" action="/admin/requests/{{ pr.id }}/note" class="stack">
+      {{ csrf() }}
+      <textarea name="admin_note" rows="3" maxlength="5000">{{ pr.admin_note or '' }}</textarea>
+      <button class="btn btn-secondary btn-sm" type="submit">Save note</button>
+    </form>
+  </details>
+
+  {% if pr.source_site == 'makerworld' %}
+    <div class="mw-download mt">
+      <h3>Download from MakerWorld</h3>
+      {% if not pr.makerworld.profiles %}
+        <p class="muted small">No print profiles were imported for this model. Use “Re-import from source” first.</p>
+      {% elif mw_block %}
+        <p class="muted small">{{ mw_block }} {% if 'Admin → MakerWorld' in mw_block %}<a href="/admin/makerworld">Open MakerWorld settings</a>{% endif %}</p>
+      {% else %}
+        <form method="post" action="/admin/requests/{{ pr.id }}/makerworld-download" class="upload-form">
+          {{ csrf() }}
+          <select name="profile_id" aria-label="Print profile">
+            {% for p in pr.makerworld.profiles %}
+              <option value="{{ p.id }}" {{ 'selected' if p.id == pr.makerworld.default_profile_id }}>{{ p.title }}{{ ' (default)' if p.id == pr.makerworld.default_profile_id }}</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-secondary btn-sm" type="submit" {{ 'disabled' if pr.scrape_status == 'queued' }}>Download 3MF</button>
+        </form>
+        <p class="hint">Uses one of your MakerWorld account's daily downloads.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="row mt">
+    {% if pr.archived_at %}
+      <form method="post" action="/admin/requests/{{ pr.id }}/unarchive" class="inline">
+        {{ csrf() }}<input type="hidden" name="return_to" value="/requests/{{ pr.id }}"><button class="btn btn-secondary btn-sm" type="submit">Unarchive</button>
+      </form>
+    {% elif pr.status in ('completed', 'rejected') %}
+      <form method="post" action="/admin/requests/{{ pr.id }}/archive" class="inline"{% if pr.photos %} data-confirm="Archiving removes the {{ pr.photos | length }} finished photo(s). Continue?"{% endif %}>
+        {{ csrf() }}<input type="hidden" name="return_to" value="/requests/{{ pr.id }}"><button class="btn btn-secondary btn-sm" type="submit">Archive</button>
+      </form>
+    {% endif %}
+    {% if pr.source_url %}
+      <form method="post" action="/admin/requests/{{ pr.id }}/rescrape" class="inline">
+        {{ csrf() }}<button class="btn btn-secondary btn-sm" type="submit">Re-import from source</button>
+      </form>
+    {% endif %}
+    <form method="post" action="/admin/requests/{{ pr.id }}/delete" class="inline" data-confirm="Permanently delete this request and its files?">
+      {{ csrf() }}<button class="btn btn-danger btn-sm" type="submit">Delete request</button>
+    </form>
+  </div>
+</section>
+{% elif is_owner and pr.status == 'pending' %}
+  <form method="post" action="/requests/{{ pr.id }}/cancel" data-confirm="Cancel this request?" class="mt">
+    {{ csrf() }}<button class="btn btn-secondary btn-sm" type="submit">Cancel request</button>
+  </form>
+{% endif %}
+
+<section class="card">
+  <h2>History</h2>
+  <ul class="timeline">
+    {% for e in pr.events | reverse %}
+      <li>
+        <span class="muted small">{{ e.created_at | dt | safe }}</span>
+        {% if e.from_status is none %}
+          Submitted{% if e.actor and is_admin %} by {{ e.actor.display_name }}{% if e.actor_id != pr.requester_id %} for {{ pr.requester.display_name }}{% endif %}{% endif %}
+        {% elif e.from_status == e.to_status %}
+          Note added
+        {% else %}
+          {{ (ADMIN_LABELS if is_admin else REQUESTER_LABELS)[Status(e.to_status)] }}
+          {% if is_admin and e.actor %}<span class="muted small">by {{ e.actor.display_name }}</span>{% endif %}
+        {% endif %}
+        {% if e.note %}<div class="prewrap small">{{ e.note }}</div>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

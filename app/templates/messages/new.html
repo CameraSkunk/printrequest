@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf with context %}
+{% block title %}New message{% endblock %}
+{% block main_class %}container narrow{% endblock %}
+{% block content %}
+<p class="small"><a href="/messages">← Messages</a></p>
+<h1>New message</h1>
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+<form method="post" action="/messages/new" class="card stack">
+  {{ csrf() }}
+  {% if user.is_admin %}
+    <label>To
+      <select name="to" required>
+        <option value="">Choose…</option>
+        {% for u in recipients %}<option value="{{ u.id }}" {{ 'selected' if form.to == u.id|string }}>{{ u.display_name }} ({{ u.email }})</option>{% endfor %}
+      </select>
+    </label>
+  {% else %}
+    <p class="muted">To: the printer</p>
+  {% endif %}
+  {% if linked %}
+    <input type="hidden" name="request_id" value="{{ linked.id }}">
+    <p class="small">About the request <a href="/requests/{{ linked.id }}">{{ linked.title }}</a></p>
+  {% endif %}
+  <label>Subject <input name="subject" value="{{ form.subject or '' }}" required maxlength="200"></label>
+  <label>Message <textarea name="body" rows="7" required maxlength="5000">{{ form.body or '' }}</textarea></label>
+  <button class="btn" type="submit">Send</button>
+</form>
+{% endblock %}

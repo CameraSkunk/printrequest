@@ -1,0 +1,28 @@
+from __future__ import annotations
+
+from sqlalchemy.orm import Session
+
+from .models import OPEN_STATUSES, PrintRequest, Status, StatusEvent, User, utcnow
+
+
+def change_status(
+    db: Session, pr: PrintRequest, to: Status, actor: User, note: str | None = None
+) -> StatusEvent | None:
+    """Apply a status change / note. Returns the history event, or None if nothing changed."""
+    note = (note or "").strip() or None
+    previous = pr.status
+    if previous != to:
+        pr.status = to
+        pr.status_changed_at = utcnow()
+        if to in OPEN_STATUSES:
+            pr.archived_at = None  # reopening (e.g. for a reprint) brings it back onto the board
+    if note:
+        # Notes sent with a status change are visible to the requester.
+        pr.admin_note = note
+    elif to == Status.REJECTED and previous != to:
+        pr.admin_note = None
+    if previous != to or note:
+        event = StatusEvent(request=pr, actor_id=actor.id, from_status=previous, to_status=to, note=note)
+        db.add(event)
+        return event
+    return None

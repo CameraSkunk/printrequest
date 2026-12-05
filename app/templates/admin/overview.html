@@ -1,0 +1,52 @@
+{% extends "admin/_layout.html" %}
+{% block title %}Admin{% endblock %}
+{% block admin_content %}
+<h1>Overview</h1>
+<div class="overview-grid">
+  <a class="card overview-card" href="/admin/archive">
+    <h2>Archive</h2>
+    <p class="big">{{ stats.archived }}</p>
+    <p class="muted small">finished job{{ 's' if stats.archived != 1 }} kept for reprints</p>
+  </a>
+  <a class="card overview-card" href="/admin/users">
+    <h2>Users</h2>
+    <p class="big">{{ stats.users }}</p>
+    <p class="muted small">active · {{ stats.admins }} admin{{ 's' if stats.admins != 1 }}{% if stats.disabled %} · {{ stats.disabled }} disabled{% endif %}</p>
+  </a>
+  <a class="card overview-card" href="/admin/invites">
+    <h2>Invites</h2>
+    <p class="big">{{ stats.open_invites }}</p>
+    <p class="muted small">open{% if stats.finished_invites %} · {{ stats.finished_invites }} finished you can clear{% endif %}</p>
+  </a>
+  <a class="card overview-card" href="/admin/email">
+    <h2>Email</h2>
+    {% if not email_cfg.is_configured %}
+      <p><span class="pill pill-cancelled">Not set up</span></p>
+      <p class="muted small">Invites and resets show links for you to send.</p>
+    {% elif email_cfg.last_error and (not email_cfg.last_sent_at or email_cfg.last_error_at > email_cfg.last_sent_at) %}
+      <p><span class="pill pill-rejected">Last send failed</span></p>
+      <p class="muted small">{{ email_cfg.last_error_at | dt | safe }}</p>
+    {% else %}
+      <p><span class="pill pill-completed">Working</span></p>
+      <p class="muted small">Notifications {{ 'on' if email_cfg.enabled else 'off' }}{% if email_cfg.last_sent_at %} · last sent {{ email_cfg.last_sent_at | dt | safe }}{% endif %}</p>
+    {% endif %}
+  </a>
+  <a class="card overview-card" href="/admin/makerworld">
+    <h2>MakerWorld</h2>
+    {% if not mw_cfg.connected %}
+      <p><span class="pill pill-cancelled">Not connected</span></p>
+      <p class="muted small">Details still import; downloads need your account.</p>
+    {% elif mw_cfg.rejected_at %}
+      <p><span class="pill pill-rejected">Sign-in expired</span></p>
+      <p class="muted small">Paste a new token to download again.</p>
+    {% elif mw_cfg.captcha_until and mw_cfg.captcha_until > now %}
+      <p><span class="pill pill-pending">Paused (CAPTCHA)</span></p>
+      <p class="muted small">until {{ mw_cfg.captcha_until | dt | safe }}</p>
+    {% else %}
+      <p><span class="pill pill-completed">Connected</span></p>
+      <p class="muted small">{% if mw_cfg.last_download_at %}Last download {{ mw_cfg.last_download_at | dt | safe }}{% else %}No downloads yet{% endif %}</p>
+    {% endif %}
+  </a>
+</div>
+<p class="muted small"><a href="/admin">{{ stats.open_requests }} open request{{ 's' if stats.open_requests != 1 }}</a> on the board.</p>
+{% endblock %}
