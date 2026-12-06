@@ -1,0 +1,10 @@
+{# The Venmo box. Needs features.venmo_username and features.venmo_message (both set only while it's switched on). #}
+<div class="venmo-box">
+  <div class="venmo-qr">{{ venmo_qr(features.venmo_username) | safe }}</div>
+  <div class="venmo-text stack">
+    <p>{{ features.venmo_message }}</p>
+    <p><a class="btn btn-secondary btn-sm" href="{{ venmo_url(features.venmo_username) }}" target="_blank" rel="noopener noreferrer">Open Venmo</a>
+      <span class="muted small">@{{ features.venmo_username }}</span></p>
+    <p class="hint">Scan the code with your phone's camera, or tap the button on your phone.</p>
+  </div>
+</div>
