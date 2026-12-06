@@ -4,7 +4,9 @@
 {% block admin_content %}
 <div class="admin-narrow">
 <div class="page-head"><h1>Features</h1></div>
-<p class="muted">Switch off what you don't want people to use. Nothing is deleted: switching a feature back on brings back what was there.</p>
+<p class="muted">Switch off what you don't want people to use. Nothing is deleted: switching a feature back on brings back what was there. The Venmo box is the exception: switching it off deletes your Venmo details.</p>
+
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
 
 <form method="post" action="/admin/features" class="stack">
   {{ csrf() }}
@@ -15,21 +17,40 @@
     <fieldset class="radios">
       <legend class="sr-only">Who sees cost estimates</legend>
       {% for value, label in estimate_choices.items() %}
-        <label class="check"><input type="radio" name="estimates" value="{{ value }}" {{ 'checked' if cfg.estimates == value }}> {{ label }}</label>
+        <label class="check"><input type="radio" name="estimates" value="{{ value }}" {{ 'checked' if form.estimates == value }}> {{ label }}</label>
       {% endfor %}
     </fieldset>
   </section>
 
   <section class="card stack">
     <h2>Filament choice</h2>
-    <label class="check"><input type="checkbox" name="filament_choice" value="true" {{ 'checked' if cfg.filament_choice }}> Let requesters choose the filament type and colour</label>
+    <label class="check"><input type="checkbox" name="filament_choice" value="true" {{ 'checked' if form.filament_choice }}> Let requesters choose the filament type and colour</label>
     <p class="hint">When off, the new-request form has no filament section and you pick the filament yourself. Your filament inventory stays available under <a href="/admin/filament">Filament</a>, and requests that already have a choice keep it.</p>
   </section>
 
   <section class="card stack">
     <h2>Messages</h2>
-    <label class="check"><input type="checkbox" name="messages" value="true" {{ 'checked' if cfg.messages }}> Let users and admins message each other in the app</label>
+    <label class="check"><input type="checkbox" name="messages" value="true" {{ 'checked' if form.messages }}> Let users and admins message each other in the app</label>
     <p class="hint">When off, Messages disappears for everyone and no message emails or digests are sent. Existing conversations are kept and come back if you switch it on again.</p>
+  </section>
+
+  <section class="card stack" id="venmo">
+    <h2>Venmo</h2>
+    <label class="check"><input type="checkbox" name="venmo" value="true" id="venmo-on" {{ 'checked' if form.venmo }}> Show my Venmo on requesters' request pages, for anyone who'd like to chip in</label>
+    <p class="hint">It appears near the bottom of each person's own request page (not on rejected or cancelled requests, and not in their list of requests), with a QR code and an "Open Venmo" button. Only your public Venmo username is stored. Switching this off deletes it and the message.</p>
+    <div class="stack" data-show-when-checked="venmo-on">
+      <label>Venmo username <input name="venmo_username" value="{{ form.venmo_username }}" maxlength="31" placeholder="@Jane-Doe" autocomplete="off"></label>
+      <label>Message
+        <textarea name="venmo_message" rows="3" maxlength="300">{{ form.venmo_message }}</textarea>
+        <span class="hint">Shown above the QR code. Leave it empty for the default.</span>
+      </label>
+      {% if cfg.venmo and cfg.venmo_username %}
+        <div class="venmo-preview">
+          <p class="small muted">What requesters see:</p>
+          {% include "_venmo_box.html" %}
+        </div>
+      {% endif %}
+    </div>
   </section>
 
   <div><button class="btn" type="submit">Save</button></div>

@@ -397,3 +397,10 @@ input.qty { max-width: 8rem; display: block; }
 .msg-meta { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.25rem; }
 @media (max-width: 560px) { .msg { max-width: 100%; } }
 fieldset.radios { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
+
+/* Venmo box (request pages and its preview on Admin → Features) */
+.venmo-box { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+.venmo-qr svg { display: block; border-radius: 6px; }
+.venmo-text { flex: 1; min-width: 14rem; }
+.venmo-text p { margin: 0; }
+.venmo-preview { border-top: 1px solid var(--border); padding-top: 0.75rem; }

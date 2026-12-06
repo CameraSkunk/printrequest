@@ -41,6 +41,7 @@
 - **An archive** that keeps finished jobs out of the way but searchable, for reprints.
 - **Messages** with each person, with emails either as they arrive or as a daily digest at a time you choose.
 - **Turn off what you don't need** under Admin → Features: cost estimates (or show them to admins only), filament choice and messages.
+- **An optional Venmo box** (off by default) on each person's request page, with a QR code, for anyone who'd like to chip in for filament.
 - **Invites and password resets by email**, users and admins, enter requests on someone's behalf, and optional 3MF downloads through your own MakerWorld account.
 
 <table>

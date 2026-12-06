@@ -218,6 +218,13 @@
 </section>
 {% endif %}
 
+{% if features.show_venmo(pr, user) %}
+<section class="card" id="chip-in">
+  <h2>Help cover the cost{% if is_admin and pr.requester_id != user.id %} <span class="pill pill-cancelled" title="Only the requester and admins see this">Requester sees this</span>{% endif %}</h2>
+  {% include "_venmo_box.html" %}
+</section>
+{% endif %}
+
 {% if is_admin %}
 <section class="card admin-panel">
   <h2>Admin</h2>

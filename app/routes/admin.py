@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
-from .. import accounts, crypto, estimate, features, filament, mailer, makerworld_account, photos
+from .. import accounts, crypto, estimate, features, filament, mailer, makerworld_account, photos, venmo
 from ..config import settings
 from ..deps import DB, AdminUser, require_admin
 from ..models import (
@@ -274,20 +274,45 @@ def send_photos(request: Request, db: DB, admin: AdminUser, request_id: int):
 
 # --- Features ------------------------------------------------------------------------
 
+def _features_page(request: Request, db, admin: User, form: dict | None = None, error: str | None = None,
+                   status_code: int = 200):
+    cfg = features.get_settings(db)
+    if form is None:
+        form = {"estimates": cfg.estimates, "filament_choice": cfg.filament_choice, "messages": cfg.messages,
+                "venmo": cfg.venmo, "venmo_username": cfg.venmo_username or "",
+                "venmo_message": cfg.venmo_message or venmo.DEFAULT_MESSAGE}
+    return render(request, "admin/features.html", user=admin, cfg=cfg, form=form, error=error,
+                  estimate_choices=features.ESTIMATE_CHOICES, status_code=status_code)
+
+
 @router.get("/features")
 def features_page(request: Request, db: DB, admin: AdminUser):
-    return render(request, "admin/features.html", user=admin, cfg=features.get_settings(db),
-                  estimate_choices=features.ESTIMATE_CHOICES)
+    return _features_page(request, db, admin)
 
 
 @router.post("/features", dependencies=[CSRF])
 def features_save(request: Request, db: DB, admin: AdminUser, estimates: Annotated[str, Form()] = "",
-                  filament_choice: Annotated[bool, Form()] = False, messages: Annotated[bool, Form()] = False):
+                  filament_choice: Annotated[bool, Form()] = False, messages: Annotated[bool, Form()] = False,
+                  venmo_on: Annotated[bool, Form(alias="venmo")] = False,
+                  venmo_username: Annotated[str, Form()] = "", venmo_message: Annotated[str, Form()] = ""):
+    form = {"estimates": estimates, "filament_choice": filament_choice, "messages": messages, "venmo": venmo_on,
+            "venmo_username": venmo_username, "venmo_message": venmo_message}
+
+    def fail(msg: str):
+        return _features_page(request, db, admin, form, msg, 400)
+
     if estimates not in features.ESTIMATE_CHOICES:
-        flash(request, "Choose who sees cost estimates.", "error")
-        return RedirectResponse("/admin/features", status_code=303)
+        return fail("Choose who sees cost estimates.")
+    username = message = None
+    if venmo_on:
+        username = venmo.clean_username(venmo_username)
+        if username is None:
+            return fail("Add your Venmo username: 5–30 letters, numbers, hyphens or underscores, like @Jane-Doe.")
+        message = " ".join(venmo_message.split())[:venmo.MAX_MESSAGE] or venmo.DEFAULT_MESSAGE
     cfg = features.get_settings(db)
     cfg.estimates, cfg.filament_choice, cfg.messages = estimates, filament_choice, messages
+    # Switching the Venmo box off deletes the details, so they're gone from every request page.
+    cfg.venmo, cfg.venmo_username, cfg.venmo_message = venmo_on, username, message
     db.commit()
     flash(request, "Features saved.", "success")
     return RedirectResponse("/admin/features", status_code=303)

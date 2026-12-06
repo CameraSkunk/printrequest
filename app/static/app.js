@@ -58,6 +58,15 @@
     sync();
   });
 
+  // Show an element only while a checkbox is ticked: <div data-show-when-checked="checkbox-id">
+  document.querySelectorAll("[data-show-when-checked]").forEach(function (el) {
+    var box = document.getElementById(el.getAttribute("data-show-when-checked"));
+    if (!box) return;
+    var sync = function () { el.hidden = !box.checked; };
+    box.addEventListener("change", sync);
+    sync();
+  });
+
   // Show an element only while a radio group has one value: <div data-show-when-radio="name=value">
   document.querySelectorAll("[data-show-when-radio]").forEach(function (el) {
     var parts = el.getAttribute("data-show-when-radio").split("=");

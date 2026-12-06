@@ -10,6 +10,8 @@ from fastapi.templating import Jinja2Templates
 from .config import settings
 from .models import ADMIN_LABELS, BOARD_COLUMNS, REQUESTER_LABELS, Status, User
 from .security import csrf_token
+from .venmo import profile_url as venmo_url
+from .venmo import qr_svg as venmo_qr
 from .version import __version__
 
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -57,6 +59,8 @@ templates.env.globals.update(
     ADMIN_LABELS=ADMIN_LABELS,
     REQUESTER_LABELS=REQUESTER_LABELS,
     BOARD_COLUMNS=BOARD_COLUMNS,
+    venmo_qr=venmo_qr,
+    venmo_url=venmo_url,
 )
 
 

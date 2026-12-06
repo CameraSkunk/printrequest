@@ -272,6 +272,10 @@ class FeatureSettings(Base):
     estimates: Mapped[str] = mapped_column(String(10), default="everyone", server_default="everyone")
     filament_choice: Mapped[bool] = mapped_column(default=True, server_default=text("1"))
     messages: Mapped[bool] = mapped_column(default=True, server_default=text("1"))
+    # Optional Venmo box on requesters' request pages. Off by default; switching it off clears the details.
+    venmo: Mapped[bool] = mapped_column(default=False, server_default=text("0"))
+    venmo_username: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    venmo_message: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
 class Conversation(Base):
