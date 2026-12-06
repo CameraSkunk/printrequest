@@ -10,6 +10,8 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-06
+
 ### Added
 - **Venmo box** (Admin → Features, off by default): add your Venmo username and requesters see a short message, a QR code and an "Open Venmo" button near the bottom of their own request pages, for anyone who'd like to chip in for filament and electricity. The message can be changed. It doesn't appear in anyone's list of requests or on rejected or cancelled requests. Only the public username is stored, and switching the box off deletes it.
 
