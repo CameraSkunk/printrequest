@@ -10,6 +10,11 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-20
+
+### Security
+- Bump the python-deps group with 2 updates (#9)
+
 ## [0.16.2] - 2026-12-20
 
 ### Security
