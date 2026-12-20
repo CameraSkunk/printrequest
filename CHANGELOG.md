@@ -10,6 +10,11 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-20
+
+### Security
+- Bump python from `08a4c22` to `b70a7fb` (#8)
+
 ## [0.16.1] - 2026-12-12
 
 ### Security
