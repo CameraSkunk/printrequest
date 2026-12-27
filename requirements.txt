@@ -1,11 +1,11 @@
 # Runtime dependencies (pinned; Dependabot opens PRs for updates)
-fastapi==0.168.1
-starlette==1.10.0
-uvicorn[standard]==0.57.0
+fastapi==0.168.4
+starlette==1.11.2
+uvicorn[standard]==0.58.0
 SQLAlchemy==2.1.10
 alembic==1.20.1
 Jinja2==3.1.6
-python-multipart==0.0.34
+python-multipart==0.0.37
 argon2-cffi==25.1.0
 itsdangerous==2.2.0
 httpx==0.29.0
