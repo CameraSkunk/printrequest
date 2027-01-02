@@ -10,6 +10,11 @@ Add notes under **Unreleased** as you work; `scripts/bump_version.py` moves them
 
 ## [Unreleased]
 
+## [0.16.6] - 2027-01-02
+
+### Security
+- Bump fastapi from 0.168.4 to 0.170.4 in the python-deps group (#12)
+
 ## [0.16.5] - 2027-01-02
 
 ### Security
